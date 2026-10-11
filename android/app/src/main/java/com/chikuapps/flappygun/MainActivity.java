@@ -28,6 +28,7 @@ public class MainActivity extends Activity {
         super.onCreate(savedInstanceState);
 
         this.requestWindowFeature(Window.FEATURE_NO_TITLE);
+        setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
 
         view = new QuadSurface(this);
         ResizingLayout layout = new ResizingLayout(this);

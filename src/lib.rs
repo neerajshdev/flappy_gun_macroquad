@@ -2,6 +2,7 @@ pub mod assets;
 pub mod game;
 pub mod gun;
 pub mod juice;
+pub mod leaderboard;
 pub mod obstacles;
 pub mod particles;
 pub mod ui;
@@ -31,6 +32,7 @@ pub extern "C" fn quad_main() {
 pub async fn main() {
     let assets = Assets::load().await;
     let mut game = Game::new();
+    game.start_bgm(&assets);
 
     loop {
         let raw_dt = get_frame_time().min(0.05);

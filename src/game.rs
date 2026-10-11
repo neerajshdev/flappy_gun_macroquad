@@ -2,6 +2,7 @@ use macroquad::prelude::*;
 use crate::assets::Assets;
 use crate::gun::{Gun, GunState};
 use crate::juice::JuiceManager;
+use crate::leaderboard::LeaderboardManager;
 use crate::obstacles::ObstacleManager;
 use crate::particles::ParticleSystem;
 use crate::ui::{Viewport, UI};
@@ -12,10 +13,13 @@ pub struct Game {
     pub particles: ParticleSystem,
     pub juice: JuiceManager,
     pub ui: UI,
+    pub leaderboard: LeaderboardManager,
+    pub show_leaderboard: bool,
     pub score: u32,
     pub high_score: u32,
     pub camera_pos: Vec2,
     pub game_over_timer: f32,
+    pub bgm_playing: bool,
 }
 
 impl Game {
@@ -26,26 +30,57 @@ impl Game {
     pub const CAMERA_MAX_Y: f32 = 440.0;
 
     pub fn new() -> Self {
+        let leaderboard = LeaderboardManager::new();
+        let high_score = leaderboard.auth.cached_best_score;
+
         Self {
             gun: Gun::new(),
             obstacles: ObstacleManager::new(),
             particles: ParticleSystem::new(),
             juice: JuiceManager::new(),
             ui: UI::new(),
+            leaderboard,
+            show_leaderboard: false,
             score: 0,
-            high_score: 0,
+            high_score,
             camera_pos: vec2(160.0 + Self::CAMERA_LEAD_X, 400.0),
             game_over_timer: 0.0,
+            bgm_playing: false,
         }
     }
 
-    pub fn restart(&mut self) {
+    pub fn start_bgm(&mut self, assets: &Assets) {
+        if !self.bgm_playing {
+            if let Some(bgm) = &assets.snd_bgm {
+                macroquad::audio::play_sound(
+                    bgm,
+                    macroquad::audio::PlaySoundParams {
+                        looped: true,
+                        volume: 0.5,
+                    },
+                );
+                self.bgm_playing = true;
+            }
+        } else if let Some(bgm) = &assets.snd_bgm {
+            macroquad::audio::set_sound_volume(bgm, 0.5);
+        }
+    }
+
+    pub fn duck_bgm(&self, assets: &Assets) {
+        if let Some(bgm) = &assets.snd_bgm {
+            macroquad::audio::set_sound_volume(bgm, 0.18);
+        }
+    }
+
+    pub fn restart(&mut self, assets: &Assets) {
         self.gun.reset();
         self.obstacles.reset();
         self.particles.clear();
         self.score = 0;
         self.camera_pos = vec2(160.0 + Self::CAMERA_LEAD_X, 400.0);
         self.game_over_timer = 0.0;
+        self.show_leaderboard = false;
+        self.start_bgm(assets);
     }
 
     pub fn handle_input(&mut self, virtual_mouse_pos: Vec2, tap_triggered: bool, assets: &Assets) {
@@ -53,8 +88,38 @@ impl Game {
             return;
         }
 
+        // Ensure BGM is playing on user interaction
+        self.start_bgm(assets);
+
+        // Leaderboard modal interaction intercept
+        if self.show_leaderboard {
+            let (card_rect, refresh_rect, close_rect) = UI::leaderboard_modal_rects();
+            if refresh_rect.contains(virtual_mouse_pos) {
+                if let Some(snd) = &assets.snd_click {
+                    macroquad::audio::play_sound_once(snd);
+                }
+                self.leaderboard.fetch_top5();
+            } else if close_rect.contains(virtual_mouse_pos) || !card_rect.contains(virtual_mouse_pos) {
+                if let Some(snd) = &assets.snd_click {
+                    macroquad::audio::play_sound_once(snd);
+                }
+                self.show_leaderboard = false;
+            }
+            return;
+        }
+
         match self.gun.state {
             GunState::Ready => {
+                let lb_btn = UI::ready_leaderboard_button_rect();
+                if lb_btn.contains(virtual_mouse_pos) {
+                    if let Some(snd) = &assets.snd_click {
+                        macroquad::audio::play_sound_once(snd);
+                    }
+                    self.show_leaderboard = true;
+                    self.leaderboard.fetch_top5();
+                    return;
+                }
+
                 self.gun.start_flying();
                 self.gun.shoot(&mut self.juice, &mut self.particles, assets);
             }
@@ -62,20 +127,33 @@ impl Game {
                 self.gun.shoot(&mut self.juice, &mut self.particles, assets);
             }
             GunState::Dead => {
-                // Restart when tapping restart button or anywhere after cooldown
-                let btn_rect = Rect::new(150.0, 535.0, 180.0, 48.0);
-                let hit_btn = btn_rect.contains(virtual_mouse_pos);
-                if self.game_over_timer >= 0.45 || hit_btn {
+                let (restart_btn, lb_btn) = UI::game_over_button_rects();
+                if lb_btn.contains(virtual_mouse_pos) {
                     if let Some(snd) = &assets.snd_click {
                         macroquad::audio::play_sound_once(snd);
                     }
-                    self.restart();
+                    self.show_leaderboard = true;
+                    self.leaderboard.fetch_top5();
+                    return;
+                }
+
+                if self.game_over_timer >= 0.45 || restart_btn.contains(virtual_mouse_pos) {
+                    if let Some(snd) = &assets.snd_click {
+                        macroquad::audio::play_sound_once(snd);
+                    }
+                    self.restart(assets);
                 }
             }
         }
     }
 
     pub fn update(&mut self, raw_dt: f32, assets: &Assets) {
+        // Non-blocking update for leaderboard background responses
+        self.leaderboard.update();
+        if self.leaderboard.auth.cached_best_score > self.high_score {
+            self.high_score = self.leaderboard.auth.cached_best_score;
+        }
+
         let (is_hit_stopped, dt) = self.juice.update(raw_dt);
         if is_hit_stopped {
             return;
@@ -83,8 +161,13 @@ impl Game {
 
         self.ui.update(raw_dt);
 
+        let was_flying = self.gun.state == GunState::Flying;
         // Update gun
         self.gun.update(dt, &mut self.juice, assets);
+        if was_flying && self.gun.state == GunState::Dead {
+            self.duck_bgm(assets);
+            self.leaderboard.submit_score(self.score);
+        }
 
         // Update camera position with smooth acceleration tracking
         match self.gun.state {
@@ -102,7 +185,6 @@ impl Game {
             }
             GunState::Dead => {
                 self.game_over_timer += raw_dt;
-                // Camera remains static on defeat while gun tumbles out of play
             }
         }
 
@@ -139,6 +221,8 @@ impl Game {
             // Obstacle collision check
             if self.obstacles.check_collision(self.gun.pos, self.gun.get_bounding_radius()) {
                 self.gun.die(&mut self.juice, assets);
+                self.duck_bgm(assets);
+                self.leaderboard.submit_score(self.score);
             }
         }
     }
@@ -152,7 +236,7 @@ impl Game {
         let world_cam_target = self.camera_pos - shake;
         viewport.set_world_camera(world_cam_target);
 
-        // A. Sky background (sticks with camera view)
+        // A. Sky background
         draw_texture_ex(
             &assets.bg_sky,
             world_cam_target.x - 240.0,
@@ -183,10 +267,10 @@ impl Game {
             );
         }
 
-        // C. Obstacle pipes and targets (static in world coordinates)
+        // C. Obstacle pipes and targets
         self.obstacles.draw(assets);
 
-        // D. Ground layer (static in world coordinates at y = 690.0)
+        // D. Ground layer
         let ground_y = 690.0;
         let ground_h = 240.0;
         let ground_tile_idx = ((world_cam_target.x - 240.0) / 480.0).floor() as i32;
@@ -204,7 +288,7 @@ impl Game {
             );
         }
 
-        // E. Particles in world coordinates (bullets, casings, smoke, sparks, floating text)
+        // E. Particles in world coordinates
         self.particles.draw(assets);
 
         // F. Player Gun in world coordinates
@@ -225,7 +309,12 @@ impl Game {
             }
         }
 
-        // 3. Screen Flash juice (drawn over full virtual viewport)
+        // 3. Leaderboard modal overlay (if open)
+        if self.show_leaderboard {
+            self.ui.draw_leaderboard_modal(&self.leaderboard, self.high_score);
+        }
+
+        // 4. Screen Flash juice
         self.juice.draw_flash(Viewport::VIRTUAL_WIDTH, Viewport::VIRTUAL_HEIGHT);
 
         Viewport::reset_camera();

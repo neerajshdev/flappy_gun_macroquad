@@ -1,0 +1,2 @@
+[target.x86_64-unknown-linux-gnu]
+rustflags = ["-L", "/mnt/disk/Projects/rust/flappy_gun_macroquad/.cargo/lib"]

@@ -1,4 +1,5 @@
 use macroquad::prelude::*;
+use crate::leaderboard::{LeaderboardManager, LeaderboardStatus};
 
 pub struct Viewport {
     pub scale: f32,
@@ -87,6 +88,52 @@ impl UI {
         self.prompt_timer += dt * 3.5;
     }
 
+    // ── Static Button & Modal Rect Helpers ────────────────────────────────────
+
+    pub fn ready_leaderboard_button_rect() -> Rect {
+        let center_x = Viewport::VIRTUAL_WIDTH * 0.5;
+        let w = 200.0;
+        let h = 44.0;
+        Rect::new(center_x - w * 0.5, 600.0, w, h)
+    }
+
+    pub fn game_over_button_rects() -> (Rect, Rect) {
+        let center_x = Viewport::VIRTUAL_WIDTH * 0.5;
+        let panel_y = 250.0;
+        let panel_h = 230.0;
+
+        let restart_w = 200.0;
+        let restart_h = 46.0;
+        let restart_y = panel_y + panel_h + 24.0;
+        let restart_rect = Rect::new(center_x - restart_w * 0.5, restart_y, restart_w, restart_h);
+
+        let lb_w = 200.0;
+        let lb_h = 44.0;
+        let lb_y = restart_y + restart_h + 14.0;
+        let lb_rect = Rect::new(center_x - lb_w * 0.5, lb_y, lb_w, lb_h);
+
+        (restart_rect, lb_rect)
+    }
+
+    pub fn leaderboard_modal_rects() -> (Rect, Rect, Rect) {
+        let card_w = 410.0;
+        let card_h = 570.0;
+        let card_x = (Viewport::VIRTUAL_WIDTH - card_w) * 0.5;
+        let card_y = 110.0;
+        let card_rect = Rect::new(card_x, card_y, card_w, card_h);
+
+        let btn_y = card_y + 490.0;
+        let btn_w = 150.0;
+        let btn_h = 48.0;
+
+        let refresh_rect = Rect::new(card_x + 30.0, btn_y, btn_w, btn_h);
+        let close_rect = Rect::new(card_x + card_w - 30.0 - btn_w, btn_y, btn_w, btn_h);
+
+        (card_rect, refresh_rect, close_rect)
+    }
+
+    // ── Drawing Methods ───────────────────────────────────────────────────────
+
     pub fn draw_ready(&self) {
         // Title banner
         let title = "FLAPPY GUN";
@@ -119,14 +166,14 @@ impl UI {
         draw_text(
             prompt,
             center_x - prompt_dim.width * 0.5 + 2.0,
-            500.0 + 2.0,
+            490.0 + 2.0,
             28.0,
             Color::new(0.0, 0.0, 0.0, alpha * 0.7),
         );
         draw_text(
             prompt,
             center_x - prompt_dim.width * 0.5,
-            500.0,
+            490.0,
             28.0,
             Color::new(1.0, 1.0, 1.0, alpha),
         );
@@ -137,9 +184,25 @@ impl UI {
         draw_text(
             hint,
             center_x - hint_dim.width * 0.5,
-            540.0,
+            530.0,
             20.0,
             Color::new(0.8, 0.9, 1.0, 0.75),
+        );
+
+        // Leaderboard Entry Button on Ready Screen
+        let lb_btn = Self::ready_leaderboard_button_rect();
+        draw_rectangle(lb_btn.x + 3.0, lb_btn.y + 3.0, lb_btn.w, lb_btn.h, Color::new(0.0, 0.0, 0.0, 0.5));
+        draw_rectangle(lb_btn.x, lb_btn.y, lb_btn.w, lb_btn.h, Color::new(0.12, 0.16, 0.24, 0.95));
+        draw_rectangle_lines(lb_btn.x, lb_btn_y_or(lb_btn.y), lb_btn.w, lb_btn.h, 2.0, GOLD);
+
+        let lb_text = "LEADERBOARD";
+        let lb_dim = measure_text(lb_text, None, 20, 1.0);
+        draw_text(
+            lb_text,
+            center_x - lb_dim.width * 0.5,
+            lb_btn.y + 29.0,
+            20.0,
+            GOLD,
         );
     }
 
@@ -167,14 +230,14 @@ impl UI {
         );
     }
 
-    pub fn draw_game_over(&self, score: u32, high_score: u32) -> Rect {
+    pub fn draw_game_over(&self, score: u32, high_score: u32) {
         let center_x = Viewport::VIRTUAL_WIDTH * 0.5;
 
         // Dark overlay panel
         let panel_w = 340.0;
-        let panel_h = 240.0;
+        let panel_h = 230.0;
         let panel_x = center_x - panel_w * 0.5;
-        let panel_y = 260.0;
+        let panel_y = 250.0;
 
         // Panel shadow & background
         draw_rectangle(panel_x + 6.0, panel_y + 6.0, panel_w, panel_h, Color::new(0.0, 0.0, 0.0, 0.4));
@@ -184,39 +247,322 @@ impl UI {
         // Game Over Banner
         let go_text = "GAME OVER";
         let go_dim = measure_text(go_text, None, 44, 1.0);
-        draw_text(go_text, center_x - go_dim.width * 0.5 + 2.0, panel_y + 54.0 + 2.0, 44.0, BLACK);
-        draw_text(go_text, center_x - go_dim.width * 0.5, panel_y + 54.0, 44.0, Color::new(1.0, 0.3, 0.3, 1.0));
+        draw_text(go_text, center_x - go_dim.width * 0.5 + 2.0, panel_y + 52.0 + 2.0, 44.0, BLACK);
+        draw_text(go_text, center_x - go_dim.width * 0.5, panel_y + 52.0, 44.0, Color::new(1.0, 0.3, 0.3, 1.0));
 
         // Score display
         let score_text = format!("SCORE: {}", score);
         let score_dim = measure_text(&score_text, None, 28, 1.0);
-        draw_text(&score_text, center_x - score_dim.width * 0.5, panel_y + 115.0, 28.0, WHITE);
+        draw_text(&score_text, center_x - score_dim.width * 0.5, panel_y + 112.0, 28.0, WHITE);
 
         // Best score display
         let best_text = format!("BEST: {}", high_score);
         let best_dim = measure_text(&best_text, None, 28, 1.0);
         draw_text(&best_text, center_x - best_dim.width * 0.5, panel_y + 155.0, 28.0, GOLD);
 
-        // Restart button
-        let btn_w = 180.0;
-        let btn_h = 48.0;
-        let btn_x = center_x - btn_w * 0.5;
-        let btn_y = panel_y + panel_h + 35.0;
+        // Action Buttons
+        let (restart_btn, lb_btn) = Self::game_over_button_rects();
 
-        draw_rectangle(btn_x + 3.0, btn_y + 3.0, btn_w, btn_h, Color::new(0.0, 0.0, 0.0, 0.5));
-        draw_rectangle(btn_x, btn_y, btn_w, btn_h, Color::new(0.2, 0.65, 0.35, 1.0));
-        draw_rectangle_lines(btn_x, btn_y, btn_w, btn_h, 2.0, WHITE);
+        // 1. Restart button
+        draw_rectangle(restart_btn.x + 3.0, restart_btn.y + 3.0, restart_btn.w, restart_btn.h, Color::new(0.0, 0.0, 0.0, 0.5));
+        draw_rectangle(restart_btn.x, restart_btn.y, restart_btn.w, restart_btn.h, Color::new(0.2, 0.65, 0.35, 1.0));
+        draw_rectangle_lines(restart_btn.x, restart_btn.y, restart_btn.w, restart_btn.h, 2.0, WHITE);
 
         let retry_text = "RESTART";
-        let retry_dim = measure_text(retry_text, None, 26, 1.0);
+        let retry_dim = measure_text(retry_text, None, 24, 1.0);
         draw_text(
             retry_text,
             center_x - retry_dim.width * 0.5,
-            btn_y + 33.0,
-            26.0,
+            restart_btn.y + 31.0,
+            24.0,
             WHITE,
         );
 
-        Rect::new(btn_x, btn_y, btn_w, btn_h)
+        // 2. Leaderboard button
+        draw_rectangle(lb_btn.x + 3.0, lb_btn.y + 3.0, lb_btn.w, lb_btn.h, Color::new(0.0, 0.0, 0.0, 0.5));
+        draw_rectangle(lb_btn.x, lb_btn.y, lb_btn.w, lb_btn.h, Color::new(0.12, 0.16, 0.24, 0.95));
+        draw_rectangle_lines(lb_btn.x, lb_btn.y, lb_btn.w, lb_btn.h, 2.0, GOLD);
+
+        let lb_text = "LEADERBOARD";
+        let lb_dim = measure_text(lb_text, None, 20, 1.0);
+        draw_text(
+            lb_text,
+            center_x - lb_dim.width * 0.5,
+            lb_btn.y + 29.0,
+            20.0,
+            GOLD,
+        );
     }
+
+    pub fn draw_leaderboard_modal(&self, lb: &LeaderboardManager, local_high_score: u32) {
+        // Fullscreen dark dimmer
+        draw_rectangle(
+            0.0,
+            0.0,
+            Viewport::VIRTUAL_WIDTH,
+            Viewport::VIRTUAL_HEIGHT,
+            Color::new(0.03, 0.04, 0.06, 0.88),
+        );
+
+        let (card, refresh_btn, close_btn) = Self::leaderboard_modal_rects();
+
+        // Modal Card background & border
+        draw_rectangle(card.x + 6.0, card.y + 6.0, card.w, card.h, Color::new(0.0, 0.0, 0.0, 0.6));
+        draw_rectangle(card.x, card.y, card.w, card.h, Color::new(0.06, 0.08, 0.12, 0.98));
+        draw_rectangle_lines(card.x, card.y, card.w, card.h, 3.0, Color::new(0.95, 0.78, 0.25, 0.9));
+
+        // Header Title
+        let title = "LEADERBOARD";
+        let title_dim = measure_text(title, None, 34, 1.0);
+        draw_text(
+            title,
+            card.x + (card.w - title_dim.width) * 0.5 + 2.0,
+            card.y + 46.0 + 2.0,
+            34.0,
+            BLACK,
+        );
+        draw_text(
+            title,
+            card.x + (card.w - title_dim.width) * 0.5,
+            card.y + 46.0,
+            34.0,
+            GOLD,
+        );
+
+        // Header Divider
+        draw_line(
+            card.x + 20.0,
+            card.y + 64.0,
+            card.x + card.w - 20.0,
+            card.y + 64.0,
+            2.0,
+            Color::new(0.95, 0.78, 0.25, 0.4),
+        );
+
+        // Column Headers
+        let header_y = card.y + 92.0;
+        draw_text("RANK", card.x + 24.0, header_y, 16.0, Color::new(0.65, 0.75, 0.9, 0.7));
+        draw_text("PLAYER", card.x + 95.0, header_y, 16.0, Color::new(0.65, 0.75, 0.9, 0.7));
+        let score_hdr = "SCORE";
+        let score_hdr_dim = measure_text(score_hdr, None, 16, 1.0);
+        draw_text(
+            score_hdr,
+            card.x + card.w - 24.0 - score_hdr_dim.width,
+            header_y,
+            16.0,
+            Color::new(0.65, 0.75, 0.9, 0.7),
+        );
+
+        draw_line(
+            card.x + 20.0,
+            header_y + 10.0,
+            card.x + card.w - 20.0,
+            header_y + 10.0,
+            1.0,
+            Color::new(0.3, 0.35, 0.45, 0.5),
+        );
+
+        // Rows (Top 5)
+        let row_start_y = header_y + 20.0;
+        let row_h = 44.0;
+
+        for i in 0..5 {
+            let cur_y = row_start_y + i as f32 * row_h;
+            let entry_opt = lb.top5.get(i);
+            let is_me = entry_opt.map(|e| e.is_me).unwrap_or(false);
+
+            // Row background highlight
+            if is_me {
+                draw_rectangle(
+                    card.x + 12.0,
+                    cur_y + 2.0,
+                    card.w - 24.0,
+                    row_h - 4.0,
+                    Color::new(0.35, 0.26, 0.06, 0.65),
+                );
+                draw_rectangle_lines(
+                    card.x + 12.0,
+                    cur_y + 2.0,
+                    card.w - 24.0,
+                    row_h - 4.0,
+                    1.5,
+                    Color::new(0.95, 0.8, 0.2, 0.85),
+                );
+            } else if i % 2 == 1 {
+                draw_rectangle(
+                    card.x + 12.0,
+                    cur_y + 2.0,
+                    card.w - 24.0,
+                    row_h - 4.0,
+                    Color::new(0.1, 0.12, 0.18, 0.4),
+                );
+            }
+
+            // Rank Badge: gold/silver/bronze for top 3, numbers for 4 & 5
+            let rank_cx = card.x + 42.0;
+            let rank_cy = cur_y + row_h * 0.5;
+            let (badge_color, rank_str, text_color) = match i {
+                0 => (Some(Color::new(0.98, 0.82, 0.20, 1.0)), "1", BLACK),
+                1 => (Some(Color::new(0.82, 0.86, 0.92, 1.0)), "2", BLACK),
+                2 => (Some(Color::new(0.85, 0.55, 0.28, 1.0)), "3", BLACK),
+                3 => (None, "4.", Color::new(0.7, 0.75, 0.85, 1.0)),
+                _ => (None, "5.", Color::new(0.7, 0.75, 0.85, 1.0)),
+            };
+
+            if let Some(color) = badge_color {
+                draw_circle(rank_cx, rank_cy, 12.0, color);
+                let r_dim = measure_text(rank_str, None, 16, 1.0);
+                draw_text(rank_str, rank_cx - r_dim.width * 0.5, rank_cy + 5.0, 16.0, text_color);
+            } else {
+                let r_dim = measure_text(rank_str, None, 18, 1.0);
+                draw_text(rank_str, rank_cx - r_dim.width * 0.5, rank_cy + 6.0, 18.0, text_color);
+            }
+
+            // Player Name & Score
+            if let Some(entry) = entry_opt {
+                let name_color = if is_me {
+                    Color::new(1.0, 0.88, 0.2, 1.0)
+                } else {
+                    Color::new(0.92, 0.94, 0.98, 1.0)
+                };
+
+                let display_name = if is_me {
+                    if entry.name.len() > 10 {
+                        format!("{}.. (YOU)", &entry.name[..8])
+                    } else {
+                        format!("{} (YOU)", entry.name)
+                    }
+                } else if entry.name.len() > 14 {
+                    format!("{}...", &entry.name[..11])
+                } else {
+                    entry.name.clone()
+                };
+
+                draw_text(&display_name, card.x + 95.0, rank_cy + 6.0, 19.0, name_color);
+
+                let score_str = format!("{}", entry.score);
+                let score_dim = measure_text(&score_str, None, 22, 1.0);
+                draw_text(
+                    &score_str,
+                    card.x + card.w - 24.0 - score_dim.width,
+                    rank_cy + 7.0,
+                    22.0,
+                    GOLD,
+                );
+            } else {
+                draw_text("—", card.x + 95.0, rank_cy + 6.0, 19.0, Color::new(0.4, 0.45, 0.55, 0.6));
+                let dash_dim = measure_text("—", None, 22, 1.0);
+                draw_text(
+                    "—",
+                    card.x + card.w - 24.0 - dash_dim.width,
+                    rank_cy + 7.0,
+                    22.0,
+                    Color::new(0.4, 0.45, 0.55, 0.6),
+                );
+            }
+        }
+
+        // Status indicator
+        let status_y = row_start_y + 5.0 * row_h + 20.0;
+        match &lb.status {
+            LeaderboardStatus::Loading => {
+                let msg = "Fetching scores...";
+                let msg_dim = measure_text(msg, None, 16, 1.0);
+                draw_text(
+                    msg,
+                    card.x + (card.w - msg_dim.width) * 0.5,
+                    status_y,
+                    16.0,
+                    Color::new(0.7, 0.85, 1.0, 0.9),
+                );
+            }
+            LeaderboardStatus::Error(err) => {
+                let msg = if !lb.top5.is_empty() {
+                    "Showing cached scores (offline)".to_string()
+                } else {
+                    format!("Server unreachable ({})", err)
+                };
+                let msg_dim = measure_text(&msg, None, 15, 1.0);
+                draw_text(
+                    &msg,
+                    card.x + (card.w - msg_dim.width) * 0.5,
+                    status_y,
+                    15.0,
+                    Color::new(1.0, 0.6, 0.4, 0.9),
+                );
+            }
+            LeaderboardStatus::Success | LeaderboardStatus::Idle => {}
+        }
+
+        // Your Best & Rank banner
+        let best_y = card.y + 400.0;
+        draw_line(
+            card.x + 20.0,
+            best_y - 20.0,
+            card.x + card.w - 20.0,
+            best_y - 20.0,
+            1.5,
+            Color::new(0.35, 0.4, 0.5, 0.5),
+        );
+
+        let effective_best = local_high_score.max(lb.auth.cached_best_score);
+        let my_info = if lb.auth.cached_rank > 0 {
+            format!("YOUR BEST: {}   |   RANK: #{}", effective_best, lb.auth.cached_rank)
+        } else {
+            format!("YOUR BEST: {}", effective_best)
+        };
+        let my_dim = measure_text(&my_info, None, 20, 1.0);
+        draw_text(
+            &my_info,
+            card.x + (card.w - my_dim.width) * 0.5,
+            best_y + 5.0,
+            20.0,
+            Color::new(0.65, 0.85, 1.0, 1.0),
+        );
+
+        draw_line(
+            card.x + 20.0,
+            best_y + 25.0,
+            card.x + card.w - 20.0,
+            best_y + 25.0,
+            1.5,
+            Color::new(0.35, 0.4, 0.5, 0.5),
+        );
+
+        // Buttons: Refresh & Back
+        // 1. Refresh Button
+        draw_rectangle(refresh_btn.x + 3.0, refresh_btn.y + 3.0, refresh_btn.w, refresh_btn.h, Color::new(0.0, 0.0, 0.0, 0.4));
+        draw_rectangle(refresh_btn.x, refresh_btn.y, refresh_btn.w, refresh_btn.h, Color::new(0.18, 0.24, 0.36, 1.0));
+        draw_rectangle_lines(refresh_btn.x, refresh_btn.y, refresh_btn.w, refresh_btn.h, 2.0, Color::new(0.5, 0.65, 0.85, 0.8));
+
+        let ref_txt = "REFRESH";
+        let ref_dim = measure_text(ref_txt, None, 20, 1.0);
+        draw_text(
+            ref_txt,
+            refresh_btn.x + (refresh_btn.w - ref_dim.width) * 0.5,
+            refresh_btn.y + 30.0,
+            20.0,
+            WHITE,
+        );
+
+        // 2. Close / Back Button
+        draw_rectangle(close_btn.x + 3.0, close_btn.y + 3.0, close_btn.w, close_btn.h, Color::new(0.0, 0.0, 0.0, 0.4));
+        draw_rectangle(close_btn.x, close_btn.y, close_btn.w, close_btn.h, Color::new(0.85, 0.35, 0.15, 1.0));
+        draw_rectangle_lines(close_btn.x, close_btn.y, close_btn.w, close_btn.h, 2.0, Color::new(1.0, 0.7, 0.4, 0.9));
+
+        let cls_txt = "BACK";
+        let cls_dim = measure_text(cls_txt, None, 20, 1.0);
+        draw_text(
+            cls_txt,
+            close_btn.x + (close_btn.w - cls_dim.width) * 0.5,
+            close_btn.y + 30.0,
+            20.0,
+            WHITE,
+        );
+    }
+}
+
+#[inline]
+fn lb_btn_y_or(y: f32) -> f32 {
+    y
 }

@@ -19,6 +19,7 @@ pub struct Assets {
     pub snd_hit: Option<Sound>,
     pub snd_score: Option<Sound>,
     pub snd_click: Option<Sound>,
+    pub snd_bgm: Option<Sound>,
 }
 
 impl Assets {
@@ -108,6 +109,11 @@ impl Assets {
         ))
         .await
         .ok();
+        let snd_bgm = load_sound_from_bytes(include_bytes!(
+            "../assets/audio/bg.ogg"
+        ))
+        .await
+        .ok();
 
         Self {
             gun,
@@ -126,6 +132,7 @@ impl Assets {
             snd_hit,
             snd_score,
             snd_click,
+            snd_bgm,
         }
     }
 }

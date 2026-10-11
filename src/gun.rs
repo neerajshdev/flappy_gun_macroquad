@@ -22,6 +22,7 @@ pub struct Gun {
     pub squash_timer: f32,
     pub ready_hover_time: f32,
     pub base_y: f32,
+    pub invulnerability_timer: f32,
 }
 
 impl Gun {
@@ -48,6 +49,7 @@ impl Gun {
             squash_timer: 0.0,
             ready_hover_time: 0.0,
             base_y: 380.0,
+            invulnerability_timer: 0.0,
         }
     }
 
@@ -61,6 +63,7 @@ impl Gun {
         self.squash_timer = 0.0;
         self.ready_hover_time = 0.0;
         self.base_y = 380.0;
+        self.invulnerability_timer = 0.0;
     }
 
     pub fn start_flying(&mut self) {
@@ -130,8 +133,20 @@ impl Gun {
         juice.flash(Color::new(1.0, 1.0, 0.9, 0.18), 0.04);
     }
 
+    pub fn revive_at(&mut self, death_pos: Vec2) {
+        let safe_y = death_pos.y.clamp(120.0, 580.0);
+        self.pos = vec2(death_pos.x, safe_y);
+        self.velocity = vec2(0.0, -80.0);
+        self.rotation = 0.0;
+        self.angular_velocity = 0.0;
+        self.state = GunState::Flying;
+        self.invulnerability_timer = 1.8;
+        self.muzzle_flash_timer = 0.0;
+        self.squash_timer = 0.0;
+    }
+
     pub fn die(&mut self, juice: &mut JuiceManager, assets: &Assets) {
-        if self.state == GunState::Dead {
+        if self.state == GunState::Dead || self.invulnerability_timer > 0.0 {
             return;
         }
         self.state = GunState::Dead;
@@ -149,6 +164,9 @@ impl Gun {
     }
 
     pub fn update(&mut self, dt: f32, juice: &mut JuiceManager, assets: &Assets) {
+        if self.invulnerability_timer > 0.0 {
+            self.invulnerability_timer = (self.invulnerability_timer - dt).max(0.0);
+        }
         if self.muzzle_flash_timer > 0.0 {
             self.muzzle_flash_timer -= dt;
         }
@@ -231,12 +249,21 @@ impl Gun {
         let w = base_w * scale_x;
         let h = base_h * scale_y;
 
+        // Invulnerability flicker tint
+        let gun_tint = if self.invulnerability_timer > 0.0 {
+            let is_flicker_solid = (self.invulnerability_timer * 28.0).sin() > -0.2;
+            let alpha = if is_flicker_solid { 1.0 } else { 0.35 };
+            Color::new(1.0, 1.0, 1.0, alpha)
+        } else {
+            WHITE
+        };
+
         // Draw gun sprite centered at position
         draw_texture_ex(
             &assets.gun,
             self.pos.x - w * 0.5,
             self.pos.y - h * 0.5,
-            WHITE,
+            gun_tint,
             DrawTextureParams {
                 dest_size: Some(vec2(w, h)),
                 rotation: self.rotation,
@@ -244,6 +271,18 @@ impl Gun {
                 ..Default::default()
             },
         );
+
+        // Draw golden invulnerability shield aura
+        if self.invulnerability_timer > 0.0 {
+            let shield_pulse = 0.5 + (self.invulnerability_timer * 12.0).sin().abs() * 0.45;
+            draw_circle_lines(
+                self.pos.x,
+                self.pos.y,
+                28.0,
+                2.5,
+                Color::new(1.0, 0.85, 0.2, shield_pulse),
+            );
+        }
 
         // Draw muzzle flash
         if self.muzzle_flash_timer > 0.0 {

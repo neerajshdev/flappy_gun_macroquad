@@ -30,6 +30,8 @@ public class MainActivity extends Activity {
         this.requestWindowFeature(Window.FEATURE_NO_TITLE);
         setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
 
+        setFullScreen(true);
+
         view = new QuadSurface(this);
         ResizingLayout layout = new ResizingLayout(this);
         layout.addView(view);
@@ -41,7 +43,16 @@ public class MainActivity extends Activity {
     @Override
     protected void onResume() {
         super.onResume();
+        setFullScreen(true);
         QuadNative.activityOnResume();
+    }
+
+    @Override
+    public void onWindowFocusChanged(boolean hasFocus) {
+        super.onWindowFocusChanged(hasFocus);
+        if (hasFocus) {
+            setFullScreen(true);
+        }
     }
 
     @Override
@@ -83,13 +94,27 @@ public class MainActivity extends Activity {
                 }
                 if (Build.VERSION.SDK_INT >= 30) {
                     getWindow().setDecorFitsSystemWindows(false);
+                    android.view.WindowInsetsController controller = getWindow().getInsetsController();
+                    if (controller != null) {
+                        controller.hide(android.view.WindowInsets.Type.statusBars() | android.view.WindowInsets.Type.navigationBars());
+                        controller.setSystemBarsBehavior(android.view.WindowInsetsController.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE);
+                    }
                 } else {
-                    int uiOptions = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+                    int uiOptions = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION 
+                                  | View.SYSTEM_UI_FLAG_FULLSCREEN 
+                                  | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY
+                                  | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN
+                                  | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION
+                                  | View.SYSTEM_UI_FLAG_LAYOUT_STABLE;
                     decorView.setSystemUiVisibility(uiOptions);
                 }
             } else {
                 if (Build.VERSION.SDK_INT >= 30) {
                     getWindow().setDecorFitsSystemWindows(true);
+                    android.view.WindowInsetsController controller = getWindow().getInsetsController();
+                    if (controller != null) {
+                        controller.show(android.view.WindowInsets.Type.statusBars() | android.view.WindowInsets.Type.navigationBars());
+                    }
                 } else {
                     decorView.setSystemUiVisibility(0);
                 }

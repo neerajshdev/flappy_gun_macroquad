@@ -26,6 +26,7 @@ All agents working on this codebase must read and adhere to the specialized docu
 | [**`.agents/coding_standards.md`**](file:///mnt/disk/Projects/rust/flappy_gun_macroquad/.agents/coding_standards.md) | **Rust & Macroquad Standards**: Mandatory header comments, strict static typing, member declaration order, non-blocking asynchronous architecture, and **Simplicity First** — always generate clean, idiomatic, easy-to-understand Rust code. |
 | [**`.agents/sdd_workflow.md`**](file:///mnt/disk/Projects/rust/flappy_gun_macroquad/.agents/sdd_workflow.md) | **Spec-Driven Development Workflow**: The design-first principle, pre-coding validation, and build verification checklist. |
 | [**`.agents/features/leaderboard.md`**](file:///mnt/disk/Projects/rust/flappy_gun_macroquad/.agents/features/leaderboard.md) | **Global Leaderboard Feature Spec**: REST backend integration, non-blocking background worker thread, offline caching, and in-game modal UI. |
+| [**`.agents/features/revive.md`**](file:///mnt/disk/Projects/rust/flappy_gun_macroquad/.agents/features/revive.md) | **Revive System Feature Spec**: Max 2 revives per run, respawn at death coordinates, 1.8s invulnerability shield, obstacle clearing, and UI integration. |
 
 ---
 

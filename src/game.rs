@@ -20,6 +20,8 @@ pub struct Game {
     pub camera_pos: Vec2,
     pub game_over_timer: f32,
     pub bgm_playing: bool,
+    pub revives_used: u32,
+    pub death_pos: Vec2,
 }
 
 impl Game {
@@ -28,6 +30,7 @@ impl Game {
     pub const CAMERA_LERP_SPEED_Y: f32 = 3.5;
     pub const CAMERA_MIN_Y: f32 = 360.0;
     pub const CAMERA_MAX_Y: f32 = 440.0;
+    pub const MAX_REVIVES: u32 = 2;
 
     pub fn new() -> Self {
         let leaderboard = LeaderboardManager::new();
@@ -46,6 +49,8 @@ impl Game {
             camera_pos: vec2(160.0 + Self::CAMERA_LEAD_X, 400.0),
             game_over_timer: 0.0,
             bgm_playing: false,
+            revives_used: 0,
+            death_pos: vec2(160.0, 380.0),
         }
     }
 
@@ -73,17 +78,43 @@ impl Game {
     }
 
     pub fn restart(&mut self, assets: &Assets) {
+        // If run is being forfeited/restarted with a score, ensure it's submitted
+        if self.score > 0 {
+            self.leaderboard.submit_score(self.score);
+        }
         self.gun.reset();
         self.obstacles.reset();
         self.particles.clear();
         self.score = 0;
+        self.revives_used = 0;
+        self.death_pos = vec2(160.0, 380.0);
         self.camera_pos = vec2(160.0 + Self::CAMERA_LEAD_X, 400.0);
         self.game_over_timer = 0.0;
         self.show_leaderboard = false;
         self.start_bgm(assets);
     }
 
-    pub fn handle_input(&mut self, virtual_mouse_pos: Vec2, tap_triggered: bool, assets: &Assets) {
+    pub fn revive(&mut self, assets: &Assets) {
+        if self.revives_used >= Self::MAX_REVIVES {
+            return;
+        }
+        self.revives_used += 1;
+        self.gun.revive_at(self.death_pos);
+        self.obstacles.clear_near(self.death_pos.x);
+        self.camera_pos = vec2(
+            self.gun.pos.x + Self::CAMERA_LEAD_X,
+            (self.gun.pos.y * 0.35 + 240.0).clamp(Self::CAMERA_MIN_Y, Self::CAMERA_MAX_Y),
+        );
+        self.game_over_timer = 0.0;
+        self.show_leaderboard = false;
+        self.juice.flash(Color::new(1.0, 0.85, 0.2, 0.45), 0.25);
+        if let Some(snd) = &assets.snd_score {
+            macroquad::audio::play_sound_once(snd);
+        }
+        self.start_bgm(assets);
+    }
+
+    pub fn handle_input(&mut self, virtual_mouse_pos: Vec2, tap_triggered: bool, assets: &Assets, viewport: &Viewport) {
         if !tap_triggered {
             return;
         }
@@ -93,7 +124,7 @@ impl Game {
 
         // Leaderboard modal interaction intercept
         if self.show_leaderboard {
-            let (card_rect, refresh_rect, close_rect) = UI::leaderboard_modal_rects();
+            let (card_rect, refresh_rect, close_rect) = UI::leaderboard_modal_rects(viewport.virtual_width, viewport.virtual_height);
             if refresh_rect.contains(virtual_mouse_pos) {
                 if let Some(snd) = &assets.snd_click {
                     macroquad::audio::play_sound_once(snd);
@@ -110,7 +141,7 @@ impl Game {
 
         match self.gun.state {
             GunState::Ready => {
-                let lb_btn = UI::ready_leaderboard_button_rect();
+                let lb_btn = UI::ready_leaderboard_button_rect(viewport.virtual_width, viewport.virtual_height);
                 if lb_btn.contains(virtual_mouse_pos) {
                     if let Some(snd) = &assets.snd_click {
                         macroquad::audio::play_sound_once(snd);
@@ -127,8 +158,10 @@ impl Game {
                 self.gun.shoot(&mut self.juice, &mut self.particles, assets);
             }
             GunState::Dead => {
-                let (restart_btn, lb_btn) = UI::game_over_button_rects();
-                if lb_btn.contains(virtual_mouse_pos) {
+                let revives_remaining = Self::MAX_REVIVES.saturating_sub(self.revives_used);
+                let buttons = UI::game_over_button_rects(viewport.virtual_width, viewport.virtual_height, revives_remaining);
+
+                if buttons.leaderboard.contains(virtual_mouse_pos) {
                     if let Some(snd) = &assets.snd_click {
                         macroquad::audio::play_sound_once(snd);
                     }
@@ -137,7 +170,16 @@ impl Game {
                     return;
                 }
 
-                if self.game_over_timer >= 0.45 || restart_btn.contains(virtual_mouse_pos) {
+                // Check revive button tap
+                if let Some(revive_btn) = buttons.revive {
+                    if revive_btn.contains(virtual_mouse_pos) {
+                        self.revive(assets);
+                        return;
+                    }
+                }
+
+                // Check restart button tap or anywhere after cooldown
+                if self.game_over_timer >= 0.45 || buttons.restart.contains(virtual_mouse_pos) {
                     if let Some(snd) = &assets.snd_click {
                         macroquad::audio::play_sound_once(snd);
                     }
@@ -166,7 +208,11 @@ impl Game {
         self.gun.update(dt, &mut self.juice, assets);
         if was_flying && self.gun.state == GunState::Dead {
             self.duck_bgm(assets);
-            self.leaderboard.submit_score(self.score);
+            self.death_pos = self.gun.pos;
+            // Only auto-submit if out of revives (run ended)
+            if self.revives_used >= Self::MAX_REVIVES {
+                self.leaderboard.submit_score(self.score);
+            }
         }
 
         // Update camera position with smooth acceleration tracking
@@ -218,17 +264,22 @@ impl Game {
                 self.high_score = self.score;
             }
 
-            // Obstacle collision check
-            if self.obstacles.check_collision(self.gun.pos, self.gun.get_bounding_radius()) {
+            // Obstacle collision check (skipped during invulnerability)
+            if self.gun.invulnerability_timer <= 0.0
+                && self.obstacles.check_collision(self.gun.pos, self.gun.get_bounding_radius())
+            {
+                self.death_pos = self.gun.pos;
                 self.gun.die(&mut self.juice, assets);
                 self.duck_bgm(assets);
-                self.leaderboard.submit_score(self.score);
+                if self.revives_used >= Self::MAX_REVIVES {
+                    self.leaderboard.submit_score(self.score);
+                }
             }
         }
     }
 
     pub fn draw(&self, assets: &Assets, viewport: &Viewport) {
-        // Clear screen outside viewport with pure black letterboxing
+        // Clear background
         clear_background(BLACK);
 
         // 1. World pass: camera follows gun with acceleration and screen shake
@@ -236,14 +287,14 @@ impl Game {
         let world_cam_target = self.camera_pos - shake;
         viewport.set_world_camera(world_cam_target);
 
-        // A. Sky background
+        // A. Sky background - dynamically covers full virtual viewport
         draw_texture_ex(
             &assets.bg_sky,
-            world_cam_target.x - 240.0,
-            world_cam_target.y - 400.0,
+            world_cam_target.x - viewport.virtual_width * 0.5,
+            world_cam_target.y - viewport.virtual_height * 0.5,
             WHITE,
             DrawTextureParams {
-                dest_size: Some(vec2(Viewport::VIRTUAL_WIDTH, Viewport::VIRTUAL_HEIGHT)),
+                dest_size: Some(vec2(viewport.virtual_width, viewport.virtual_height)),
                 ..Default::default()
             },
         );
@@ -253,8 +304,9 @@ impl Game {
         let city_h = 280.0;
         let city_parallax_factor = 0.35;
         let city_shift = (world_cam_target.x * city_parallax_factor).rem_euclid(480.0);
-        let city_base_x = (world_cam_target.x - 240.0) - city_shift;
-        for i in -1..=2 {
+        let city_base_x = (world_cam_target.x - viewport.virtual_width * 0.5) - city_shift;
+        let tiles_needed = ((viewport.virtual_width / 480.0).ceil() as i32) + 2;
+        for i in -1..=tiles_needed {
             draw_texture_ex(
                 &assets.bg_city,
                 city_base_x + i as f32 * 480.0,
@@ -270,11 +322,12 @@ impl Game {
         // C. Obstacle pipes and targets
         self.obstacles.draw(assets);
 
-        // D. Ground layer
+        // D. Ground layer - dynamically extends below lowest visible world Y
         let ground_y = 690.0;
-        let ground_h = 240.0;
-        let ground_tile_idx = ((world_cam_target.x - 240.0) / 480.0).floor() as i32;
-        for i in -1..=2 {
+        let lowest_visible_y = world_cam_target.y + viewport.virtual_height * 0.5;
+        let ground_h = (lowest_visible_y - ground_y + 120.0).max(300.0);
+        let ground_tile_idx = ((world_cam_target.x - viewport.virtual_width * 0.5) / 480.0).floor() as i32;
+        for i in -1..=tiles_needed {
             let tile_x = (ground_tile_idx + i) as f32 * 480.0;
             draw_texture_ex(
                 &assets.ground,
@@ -299,23 +352,35 @@ impl Game {
 
         match self.gun.state {
             GunState::Ready => {
-                self.ui.draw_ready();
+                self.ui.draw_ready(viewport.virtual_width, viewport.virtual_height);
             }
             GunState::Flying => {
-                self.ui.draw_hud(self.score);
+                self.ui.draw_hud(self.score, viewport.virtual_width);
             }
             GunState::Dead => {
-                self.ui.draw_game_over(self.score, self.high_score);
+                let revives_remaining = Self::MAX_REVIVES.saturating_sub(self.revives_used);
+                self.ui.draw_game_over(
+                    self.score,
+                    self.high_score,
+                    revives_remaining,
+                    viewport.virtual_width,
+                    viewport.virtual_height,
+                );
             }
         }
 
         // 3. Leaderboard modal overlay (if open)
         if self.show_leaderboard {
-            self.ui.draw_leaderboard_modal(&self.leaderboard, self.high_score);
+            self.ui.draw_leaderboard_modal(
+                &self.leaderboard,
+                self.high_score,
+                viewport.virtual_width,
+                viewport.virtual_height,
+            );
         }
 
         // 4. Screen Flash juice
-        self.juice.draw_flash(Viewport::VIRTUAL_WIDTH, Viewport::VIRTUAL_HEIGHT);
+        self.juice.draw_flash(viewport.virtual_width, viewport.virtual_height);
 
         Viewport::reset_camera();
     }

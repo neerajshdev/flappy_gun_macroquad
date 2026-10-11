@@ -45,6 +45,18 @@ impl ObstacleManager {
         self.last_gap_y = 370.0;
     }
 
+    pub fn clear_near(&mut self, player_x: f32) {
+        for pipe in &mut self.pipes {
+            if (pipe.x - player_x).abs() < 140.0 {
+                pipe.passed = true;
+                pipe.gap_size = pipe.gap_size.max(340.0);
+                if let Some(target) = &mut pipe.target {
+                    target.alive = false;
+                }
+            }
+        }
+    }
+
     pub fn spawn_pipe(&mut self, spawn_x: f32, score: u32) {
         // Difficulty scaling for gap size (lerp from 240 down to 175)
         let difficulty = (score as f32 / 30.0).clamp(0.0, 1.0);
@@ -183,10 +195,10 @@ impl ObstacleManager {
             draw_texture_ex(
                 &assets.pipe,
                 pipe.x,
-                top_pipe_bottom - 600.0,
+                top_pipe_bottom - 900.0,
                 WHITE,
                 DrawTextureParams {
-                    dest_size: Some(vec2(self.pipe_width, 600.0)),
+                    dest_size: Some(vec2(self.pipe_width, 900.0)),
                     flip_y: true,
                     ..Default::default()
                 },
@@ -199,7 +211,7 @@ impl ObstacleManager {
                 bottom_pipe_top,
                 WHITE,
                 DrawTextureParams {
-                    dest_size: Some(vec2(self.pipe_width, 600.0)),
+                    dest_size: Some(vec2(self.pipe_width, 900.0)),
                     flip_y: false,
                     ..Default::default()
                 },

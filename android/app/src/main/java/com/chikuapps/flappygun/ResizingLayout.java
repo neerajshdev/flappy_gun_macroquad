@@ -21,19 +21,12 @@ public class ResizingLayout extends LinearLayout implements View.OnApplyWindowIn
     public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
         if (Build.VERSION.SDK_INT >= 30) {
             Insets imeInsets = insets.getInsets(WindowInsets.Type.ime());
-            Insets sysInsets = insets.getInsets(WindowInsets.Type.systemBars());
-
-            int bottomPadding = sysInsets.bottom;
+            int bottomPadding = 0;
             if (imeInsets.bottom > 0) {
                 bottomPadding = imeInsets.bottom;
             }
 
-            v.setPadding(
-                sysInsets.left,
-                sysInsets.top,
-                sysInsets.right,
-                bottomPadding
-            );
+            v.setPadding(0, 0, 0, bottomPadding);
         }
         return insets;
     }

@@ -3,68 +3,73 @@ use crate::leaderboard::{LeaderboardManager, LeaderboardStatus};
 
 pub struct Viewport {
     pub scale: f32,
-    pub offset_x: f32,
-    pub offset_y: f32,
     pub width: f32,
     pub height: f32,
+    pub virtual_width: f32,
+    pub virtual_height: f32,
 }
 
 impl Viewport {
+    pub const BASE_WIDTH: f32 = 480.0;
+    pub const BASE_HEIGHT: f32 = 800.0;
+    // Backwards-compatible aliases
     pub const VIRTUAL_WIDTH: f32 = 480.0;
     pub const VIRTUAL_HEIGHT: f32 = 800.0;
 
     pub fn compute() -> Self {
-        let sw = screen_width();
-        let sh = screen_height();
-        let scale = (sw / Self::VIRTUAL_WIDTH).min(sh / Self::VIRTUAL_HEIGHT);
-        let width = Self::VIRTUAL_WIDTH * scale;
-        let height = Self::VIRTUAL_HEIGHT * scale;
-        let offset_x = (sw - width) * 0.5;
-        let offset_y = (sh - height) * 0.5;
+        let sw = screen_width().max(1.0);
+        let sh = screen_height().max(1.0);
+
+        let screen_aspect = sw / sh;
+        let base_aspect = Self::BASE_WIDTH / Self::BASE_HEIGHT;
+
+        let (scale, virtual_width, virtual_height) = if screen_aspect <= base_aspect {
+            // Screen is taller than design ratio (mobile phones: 16:9, 18:9, 19.5:9, 20:9)
+            // Fix virtual_width to 480.0 and dynamically expand virtual_height
+            let scale = sw / Self::BASE_WIDTH;
+            let virtual_width = Self::BASE_WIDTH;
+            let virtual_height = sh / scale;
+            (scale, virtual_width, virtual_height)
+        } else {
+            // Screen is wider than design ratio (tablets, desktop landscape)
+            // Fix virtual_height to 800.0 and dynamically expand virtual_width
+            let scale = sh / Self::BASE_HEIGHT;
+            let virtual_width = sw / scale;
+            let virtual_height = Self::BASE_HEIGHT;
+            (scale, virtual_width, virtual_height)
+        };
 
         Self {
             scale,
-            offset_x,
-            offset_y,
-            width,
-            height,
+            width: sw,
+            height: sh,
+            virtual_width,
+            virtual_height,
         }
     }
 
     pub fn to_virtual(&self, screen_pos: Vec2) -> Vec2 {
         vec2(
-            (screen_pos.x - self.offset_x) / self.scale,
-            (screen_pos.y - self.offset_y) / self.scale,
+            screen_pos.x / self.scale,
+            screen_pos.y / self.scale,
         )
     }
 
     pub fn set_world_camera(&self, target: Vec2) {
-        let gl_y = (screen_height() - (self.offset_y + self.height)).max(0.0);
         let camera = Camera2D {
             target,
-            zoom: vec2(2.0 / Self::VIRTUAL_WIDTH, 2.0 / Self::VIRTUAL_HEIGHT),
-            viewport: Some((
-                self.offset_x as i32,
-                gl_y as i32,
-                self.width as i32,
-                self.height as i32,
-            )),
+            zoom: vec2(2.0 / self.virtual_width, 2.0 / self.virtual_height),
+            viewport: Some((0, 0, self.width as i32, self.height as i32)),
             ..Default::default()
         };
         macroquad::camera::set_camera(&camera);
     }
 
     pub fn set_ui_camera(&self) {
-        let gl_y = (screen_height() - (self.offset_y + self.height)).max(0.0);
         let camera = Camera2D {
-            target: vec2(Self::VIRTUAL_WIDTH * 0.5, Self::VIRTUAL_HEIGHT * 0.5),
-            zoom: vec2(2.0 / Self::VIRTUAL_WIDTH, 2.0 / Self::VIRTUAL_HEIGHT),
-            viewport: Some((
-                self.offset_x as i32,
-                gl_y as i32,
-                self.width as i32,
-                self.height as i32,
-            )),
+            target: vec2(self.virtual_width * 0.5, self.virtual_height * 0.5),
+            zoom: vec2(2.0 / self.virtual_width, 2.0 / self.virtual_height),
+            viewport: Some((0, 0, self.width as i32, self.height as i32)),
             ..Default::default()
         };
         macroquad::camera::set_camera(&camera);
@@ -79,6 +84,12 @@ pub struct UI {
     pub prompt_timer: f32,
 }
 
+pub struct GameOverButtons {
+    pub revive: Option<Rect>,
+    pub restart: Rect,
+    pub leaderboard: Rect,
+}
+
 impl UI {
     pub fn new() -> Self {
         Self { prompt_timer: 0.0 }
@@ -90,36 +101,51 @@ impl UI {
 
     // ── Static Button & Modal Rect Helpers ────────────────────────────────────
 
-    pub fn ready_leaderboard_button_rect() -> Rect {
-        let center_x = Viewport::VIRTUAL_WIDTH * 0.5;
+    pub fn ready_leaderboard_button_rect(virtual_width: f32, virtual_height: f32) -> Rect {
+        let center_x = virtual_width * 0.5;
         let w = 200.0;
         let h = 44.0;
-        Rect::new(center_x - w * 0.5, 600.0, w, h)
+        let y = (virtual_height * 0.5 + 190.0).min(virtual_height - 90.0);
+        Rect::new(center_x - w * 0.5, y, w, h)
     }
 
-    pub fn game_over_button_rects() -> (Rect, Rect) {
-        let center_x = Viewport::VIRTUAL_WIDTH * 0.5;
-        let panel_y = 250.0;
+    pub fn game_over_button_rects(virtual_width: f32, virtual_height: f32, revives_remaining: u32) -> GameOverButtons {
+        let center_x = virtual_width * 0.5;
+        let center_y = virtual_height * 0.5;
         let panel_h = 230.0;
+        let panel_y = center_y - 180.0;
 
-        let restart_w = 200.0;
-        let restart_h = 46.0;
-        let restart_y = panel_y + panel_h + 24.0;
-        let restart_rect = Rect::new(center_x - restart_w * 0.5, restart_y, restart_w, restart_h);
+        let btn_w = 210.0;
+        let btn_h = 44.0;
+        let btn_spacing = 10.0;
 
-        let lb_w = 200.0;
-        let lb_h = 44.0;
-        let lb_y = restart_y + restart_h + 14.0;
-        let lb_rect = Rect::new(center_x - lb_w * 0.5, lb_y, lb_w, lb_h);
+        if revives_remaining > 0 {
+            let revive_y = panel_y + panel_h + 16.0;
+            let restart_y = revive_y + btn_h + btn_spacing;
+            let lb_y = restart_y + btn_h + btn_spacing;
 
-        (restart_rect, lb_rect)
+            GameOverButtons {
+                revive: Some(Rect::new(center_x - btn_w * 0.5, revive_y, btn_w, btn_h)),
+                restart: Rect::new(center_x - btn_w * 0.5, restart_y, btn_w, btn_h),
+                leaderboard: Rect::new(center_x - btn_w * 0.5, lb_y, btn_w, btn_h),
+            }
+        } else {
+            let restart_y = panel_y + panel_h + 24.0;
+            let lb_y = restart_y + btn_h + 14.0;
+
+            GameOverButtons {
+                revive: None,
+                restart: Rect::new(center_x - btn_w * 0.5, restart_y, btn_w, btn_h),
+                leaderboard: Rect::new(center_x - btn_w * 0.5, lb_y, btn_w, btn_h),
+            }
+        }
     }
 
-    pub fn leaderboard_modal_rects() -> (Rect, Rect, Rect) {
-        let card_w = 410.0;
+    pub fn leaderboard_modal_rects(virtual_width: f32, virtual_height: f32) -> (Rect, Rect, Rect) {
+        let card_w = (410.0_f32).min(virtual_width - 24.0);
         let card_h = 570.0;
-        let card_x = (Viewport::VIRTUAL_WIDTH - card_w) * 0.5;
-        let card_y = 110.0;
+        let card_x = (virtual_width - card_w) * 0.5;
+        let card_y = (virtual_height - card_h) * 0.5;
         let card_rect = Rect::new(card_x, card_y, card_w, card_h);
 
         let btn_y = card_y + 490.0;
@@ -134,18 +160,20 @@ impl UI {
 
     // ── Drawing Methods ───────────────────────────────────────────────────────
 
-    pub fn draw_ready(&self) {
+    pub fn draw_ready(&self, virtual_width: f32, virtual_height: f32) {
         // Title banner
         let title = "FLAPPY GUN";
         let font_size = 56.0;
         let text_dim = measure_text(title, None, font_size as u16, 1.0);
-        let center_x = Viewport::VIRTUAL_WIDTH * 0.5;
+        let center_x = virtual_width * 0.5;
+        let center_y = virtual_height * 0.5;
+        let title_y = center_y - 220.0;
 
         // Title drop shadow
         draw_text(
             title,
             center_x - text_dim.width * 0.5 + 4.0,
-            180.0 + 4.0,
+            title_y + 4.0,
             font_size,
             Color::new(0.0, 0.0, 0.0, 0.6),
         );
@@ -153,7 +181,7 @@ impl UI {
         draw_text(
             title,
             center_x - text_dim.width * 0.5,
-            180.0,
+            title_y,
             font_size,
             GOLD,
         );
@@ -162,18 +190,19 @@ impl UI {
         let prompt = "TAP TO SHOOT";
         let alpha = 0.5 + (self.prompt_timer.sin() * 0.5).abs() * 0.5;
         let prompt_dim = measure_text(prompt, None, 28, 1.0);
+        let prompt_y = center_y + 90.0;
 
         draw_text(
             prompt,
             center_x - prompt_dim.width * 0.5 + 2.0,
-            490.0 + 2.0,
+            prompt_y + 2.0,
             28.0,
             Color::new(0.0, 0.0, 0.0, alpha * 0.7),
         );
         draw_text(
             prompt,
             center_x - prompt_dim.width * 0.5,
-            490.0,
+            prompt_y,
             28.0,
             Color::new(1.0, 1.0, 1.0, alpha),
         );
@@ -181,16 +210,17 @@ impl UI {
         // Physics instruction hint
         let hint = "Recoil propels you!";
         let hint_dim = measure_text(hint, None, 20, 1.0);
+        let hint_y = center_y + 130.0;
         draw_text(
             hint,
             center_x - hint_dim.width * 0.5,
-            530.0,
+            hint_y,
             20.0,
             Color::new(0.8, 0.9, 1.0, 0.75),
         );
 
         // Leaderboard Entry Button on Ready Screen
-        let lb_btn = Self::ready_leaderboard_button_rect();
+        let lb_btn = Self::ready_leaderboard_button_rect(virtual_width, virtual_height);
         draw_rectangle(lb_btn.x + 3.0, lb_btn.y + 3.0, lb_btn.w, lb_btn.h, Color::new(0.0, 0.0, 0.0, 0.5));
         draw_rectangle(lb_btn.x, lb_btn.y, lb_btn.w, lb_btn.h, Color::new(0.12, 0.16, 0.24, 0.95));
         draw_rectangle_lines(lb_btn.x, lb_btn_y_or(lb_btn.y), lb_btn.w, lb_btn.h, 2.0, GOLD);
@@ -206,11 +236,11 @@ impl UI {
         );
     }
 
-    pub fn draw_hud(&self, score: u32) {
+    pub fn draw_hud(&self, score: u32, virtual_width: f32) {
         let text = format!("{}", score);
         let font_size = 64.0;
         let text_dim = measure_text(&text, None, font_size as u16, 1.0);
-        let center_x = Viewport::VIRTUAL_WIDTH * 0.5;
+        let center_x = virtual_width * 0.5;
 
         // Shadow
         draw_text(
@@ -230,14 +260,22 @@ impl UI {
         );
     }
 
-    pub fn draw_game_over(&self, score: u32, high_score: u32) {
-        let center_x = Viewport::VIRTUAL_WIDTH * 0.5;
+    pub fn draw_game_over(
+        &self,
+        score: u32,
+        high_score: u32,
+        revives_remaining: u32,
+        virtual_width: f32,
+        virtual_height: f32,
+    ) {
+        let center_x = virtual_width * 0.5;
+        let center_y = virtual_height * 0.5;
 
         // Dark overlay panel
         let panel_w = 340.0;
         let panel_h = 230.0;
         let panel_x = center_x - panel_w * 0.5;
-        let panel_y = 250.0;
+        let panel_y = center_y - 180.0;
 
         // Panel shadow & background
         draw_rectangle(panel_x + 6.0, panel_y + 6.0, panel_w, panel_h, Color::new(0.0, 0.0, 0.0, 0.4));
@@ -247,64 +285,115 @@ impl UI {
         // Game Over Banner
         let go_text = "GAME OVER";
         let go_dim = measure_text(go_text, None, 44, 1.0);
-        draw_text(go_text, center_x - go_dim.width * 0.5 + 2.0, panel_y + 52.0 + 2.0, 44.0, BLACK);
-        draw_text(go_text, center_x - go_dim.width * 0.5, panel_y + 52.0, 44.0, Color::new(1.0, 0.3, 0.3, 1.0));
+        draw_text(go_text, center_x - go_dim.width * 0.5 + 2.0, panel_y + 50.0 + 2.0, 44.0, BLACK);
+        draw_text(go_text, center_x - go_dim.width * 0.5, panel_y + 50.0, 44.0, Color::new(1.0, 0.3, 0.3, 1.0));
 
         // Score display
         let score_text = format!("SCORE: {}", score);
         let score_dim = measure_text(&score_text, None, 28, 1.0);
-        draw_text(&score_text, center_x - score_dim.width * 0.5, panel_y + 112.0, 28.0, WHITE);
+        draw_text(&score_text, center_x - score_dim.width * 0.5, panel_y + 104.0, 28.0, WHITE);
 
         // Best score display
         let best_text = format!("BEST: {}", high_score);
         let best_dim = measure_text(&best_text, None, 28, 1.0);
-        draw_text(&best_text, center_x - best_dim.width * 0.5, panel_y + 155.0, 28.0, GOLD);
+        draw_text(&best_text, center_x - best_dim.width * 0.5, panel_y + 144.0, 28.0, GOLD);
+
+        // Revives remaining info
+        if revives_remaining > 0 {
+            let rev_info = format!("{} of 2 revives remaining", revives_remaining);
+            let rev_dim = measure_text(&rev_info, None, 18, 1.0);
+            draw_text(
+                &rev_info,
+                center_x - rev_dim.width * 0.5,
+                panel_y + 190.0,
+                18.0,
+                Color::new(0.5, 0.9, 0.65, 0.9),
+            );
+        } else {
+            let rev_info = "No revives left";
+            let rev_dim = measure_text(rev_info, None, 18, 1.0);
+            draw_text(
+                rev_info,
+                center_x - rev_dim.width * 0.5,
+                panel_y + 190.0,
+                18.0,
+                Color::new(0.85, 0.5, 0.5, 0.75),
+            );
+        }
 
         // Action Buttons
-        let (restart_btn, lb_btn) = Self::game_over_button_rects();
+        let buttons = Self::game_over_button_rects(virtual_width, virtual_height, revives_remaining);
 
-        // 1. Restart button
-        draw_rectangle(restart_btn.x + 3.0, restart_btn.y + 3.0, restart_btn.w, restart_btn.h, Color::new(0.0, 0.0, 0.0, 0.5));
-        draw_rectangle(restart_btn.x, restart_btn.y, restart_btn.w, restart_btn.h, Color::new(0.2, 0.65, 0.35, 1.0));
-        draw_rectangle_lines(restart_btn.x, restart_btn.y, restart_btn.w, restart_btn.h, 2.0, WHITE);
+        // 1. Revive button (if remaining > 0)
+        if let Some(revive_btn) = buttons.revive {
+            draw_rectangle(revive_btn.x + 3.0, revive_btn.y + 3.0, revive_btn.w, revive_btn.h, Color::new(0.0, 0.0, 0.0, 0.5));
+            draw_rectangle(revive_btn.x, revive_btn.y, revive_btn.w, revive_btn.h, Color::new(0.18, 0.65, 0.32, 1.0));
+            draw_rectangle_lines(revive_btn.x, revive_btn.y, revive_btn.w, revive_btn.h, 2.0, GOLD);
+
+            let rev_txt = format!("REVIVE ({} LEFT)", revives_remaining);
+            let rev_dim = measure_text(&rev_txt, None, 22, 1.0);
+            draw_text(
+                &rev_txt,
+                center_x - rev_dim.width * 0.5,
+                revive_btn.y + 29.0,
+                22.0,
+                WHITE,
+            );
+        }
+
+        // 2. Restart button
+        draw_rectangle(buttons.restart.x + 3.0, buttons.restart.y + 3.0, buttons.restart.w, buttons.restart.h, Color::new(0.0, 0.0, 0.0, 0.5));
+        let restart_bg = if revives_remaining > 0 {
+            Color::new(0.2, 0.25, 0.35, 1.0)
+        } else {
+            Color::new(0.2, 0.65, 0.35, 1.0)
+        };
+        draw_rectangle(buttons.restart.x, buttons.restart.y, buttons.restart.w, buttons.restart.h, restart_bg);
+        draw_rectangle_lines(buttons.restart.x, buttons.restart.y, buttons.restart.w, buttons.restart.h, 2.0, WHITE);
 
         let retry_text = "RESTART";
-        let retry_dim = measure_text(retry_text, None, 24, 1.0);
+        let retry_dim = measure_text(retry_text, None, 22, 1.0);
         draw_text(
             retry_text,
             center_x - retry_dim.width * 0.5,
-            restart_btn.y + 31.0,
-            24.0,
+            buttons.restart.y + 29.0,
+            22.0,
             WHITE,
         );
 
-        // 2. Leaderboard button
-        draw_rectangle(lb_btn.x + 3.0, lb_btn.y + 3.0, lb_btn.w, lb_btn.h, Color::new(0.0, 0.0, 0.0, 0.5));
-        draw_rectangle(lb_btn.x, lb_btn.y, lb_btn.w, lb_btn.h, Color::new(0.12, 0.16, 0.24, 0.95));
-        draw_rectangle_lines(lb_btn.x, lb_btn.y, lb_btn.w, lb_btn.h, 2.0, GOLD);
+        // 3. Leaderboard button
+        draw_rectangle(buttons.leaderboard.x + 3.0, buttons.leaderboard.y + 3.0, buttons.leaderboard.w, buttons.leaderboard.h, Color::new(0.0, 0.0, 0.0, 0.5));
+        draw_rectangle(buttons.leaderboard.x, buttons.leaderboard.y, buttons.leaderboard.w, buttons.leaderboard.h, Color::new(0.12, 0.16, 0.24, 0.95));
+        draw_rectangle_lines(buttons.leaderboard.x, buttons.leaderboard.y, buttons.leaderboard.w, buttons.leaderboard.h, 2.0, GOLD);
 
         let lb_text = "LEADERBOARD";
         let lb_dim = measure_text(lb_text, None, 20, 1.0);
         draw_text(
             lb_text,
             center_x - lb_dim.width * 0.5,
-            lb_btn.y + 29.0,
+            buttons.leaderboard.y + 28.0,
             20.0,
             GOLD,
         );
     }
 
-    pub fn draw_leaderboard_modal(&self, lb: &LeaderboardManager, local_high_score: u32) {
+    pub fn draw_leaderboard_modal(
+        &self,
+        lb: &LeaderboardManager,
+        local_high_score: u32,
+        virtual_width: f32,
+        virtual_height: f32,
+    ) {
         // Fullscreen dark dimmer
         draw_rectangle(
             0.0,
             0.0,
-            Viewport::VIRTUAL_WIDTH,
-            Viewport::VIRTUAL_HEIGHT,
+            virtual_width,
+            virtual_height,
             Color::new(0.03, 0.04, 0.06, 0.88),
         );
 
-        let (card, refresh_btn, close_btn) = Self::leaderboard_modal_rects();
+        let (card, refresh_btn, close_btn) = Self::leaderboard_modal_rects(virtual_width, virtual_height);
 
         // Modal Card background & border
         draw_rectangle(card.x + 6.0, card.y + 6.0, card.w, card.h, Color::new(0.0, 0.0, 0.0, 0.6));

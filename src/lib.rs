@@ -46,7 +46,7 @@ pub async fn main() {
             || is_key_pressed(KeyCode::Up)
             || touches().iter().any(|t| t.phase == TouchPhase::Started);
 
-        game.handle_input(virtual_pos, tap_triggered, &assets);
+        game.handle_input(virtual_pos, tap_triggered, &assets, &viewport);
         game.update(raw_dt, &assets);
         game.draw(&assets, &viewport);
 

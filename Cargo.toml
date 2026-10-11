@@ -1,0 +1,22 @@
+[package]
+name = "flappygun"
+version = "0.1.0"
+edition = "2024"
+
+[lib]
+name = "flappygun"
+crate-type = ["cdylib", "rlib"]
+
+[[bin]]
+name = "flappygun"
+path = "src/main.rs"
+
+[dependencies]
+macroquad = "0.4.16"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true

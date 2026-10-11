@@ -1,0 +1,2 @@
+-keep class com.chikuapps.flappygun.** { *; }
+-keep class quad_native.** { *; }

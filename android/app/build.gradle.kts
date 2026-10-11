@@ -1,0 +1,83 @@
+plugins {
+    alias(libs.plugins.android.application)
+    alias(libs.plugins.rust.plugin)
+}
+
+android {
+    namespace = "com.chikuapps.flappygun"
+    compileSdk {
+        version = release(36) {
+            minorApiLevel = 1
+        }
+    }
+
+    defaultConfig {
+        applicationId = "com.chikuapps.flappygun"
+        minSdk = 24
+        targetSdk = 36
+        versionCode = 1
+        versionName = "1.0.0"
+    }
+
+    ndkVersion = "30.0.14904198"
+
+    buildTypes {
+        release {
+            isMinifyEnabled = true
+            isShrinkResources = true
+            proguardFiles(
+                getDefaultProguardFile("proguard-android-optimize.txt"),
+                "proguard-rules.pro"
+            )
+        }
+        debug {
+            isMinifyEnabled = false
+        }
+    }
+
+    sourceSets {
+        getByName("main") {
+            assets.srcDir("../../assets")
+        }
+    }
+    compileOptions {
+        sourceCompatibility = JavaVersion.VERSION_11
+        targetCompatibility = JavaVersion.VERSION_11
+    }
+}
+
+val rustJniLibsDir = layout.buildDirectory.dir("rustJniLibs/android").get()
+tasks.matching { it.name.matches(Regex("merge.*JniLibFolders")) }.configureEach {
+    inputs.dir(rustJniLibsDir)
+    dependsOn("cargoBuild")
+}
+
+cargo {
+    module = "../.."
+    libname = "flappygun"
+    pythonCommand = "python3"
+    profile = "release"
+
+    // Targets compiled for Android
+    var activeTargets = listOf("arm64", "arm", "x86_64", "x86")
+
+    if (project.hasProperty("android.injected.build.abi")) {
+        val injectedAbi = project.property("android.injected.build.abi").toString()
+        val target = when {
+            injectedAbi.contains("arm64-v8a") -> "arm64"
+            injectedAbi.contains("armeabi-v7a") -> "arm"
+            injectedAbi.contains("x86_64") -> "x86_64"
+            injectedAbi.contains("x86") -> "x86"
+            else -> null
+        }
+        if (target != null) {
+            activeTargets = listOf(target)
+        }
+    }
+
+    targets = activeTargets
+}
+
+dependencies {
+    implementation("androidx.annotation:annotation:1.9.1")
+}

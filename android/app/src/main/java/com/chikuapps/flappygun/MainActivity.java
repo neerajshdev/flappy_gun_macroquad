@@ -1,0 +1,137 @@
+package com.chikuapps.flappygun;
+
+import android.app.Activity;
+import android.content.ClipData;
+import android.content.ClipboardManager;
+import android.content.Context;
+import android.content.Intent;
+import android.os.Build;
+import android.os.Bundle;
+import android.util.Log;
+import android.view.View;
+import android.view.Window;
+import android.view.WindowManager.LayoutParams;
+import android.view.inputmethod.InputMethodManager;
+
+import quad_native.QuadNative;
+
+public class MainActivity extends Activity {
+
+    private QuadSurface view;
+
+    static {
+        System.loadLibrary("flappygun");
+    }
+
+    @Override
+    public void onCreate(Bundle savedInstanceState) {
+        super.onCreate(savedInstanceState);
+
+        this.requestWindowFeature(Window.FEATURE_NO_TITLE);
+
+        view = new QuadSurface(this);
+        ResizingLayout layout = new ResizingLayout(this);
+        layout.addView(view);
+        setContentView(layout);
+
+        QuadNative.activityOnCreate(this);
+    }
+
+    @Override
+    protected void onResume() {
+        super.onResume();
+        QuadNative.activityOnResume();
+    }
+
+    @Override
+    public void onBackPressed() {
+        Log.w("SAPP", "onBackPressed");
+        super.onBackPressed();
+    }
+
+    @Override
+    protected void onStop() {
+        super.onStop();
+    }
+
+    @Override
+    protected void onDestroy() {
+        super.onDestroy();
+        QuadNative.activityOnDestroy();
+    }
+
+    @Override
+    protected void onPause() {
+        super.onPause();
+        QuadNative.activityOnPause();
+    }
+
+    @Override
+    protected void onActivityResult(int requestCode, int resultCode, Intent data) {
+        super.onActivityResult(requestCode, resultCode, data);
+    }
+
+    public void setFullScreen(final boolean fullscreen) {
+        runOnUiThread(() -> {
+            View decorView = getWindow().getDecorView();
+
+            if (fullscreen) {
+                getWindow().setFlags(LayoutParams.FLAG_LAYOUT_NO_LIMITS, LayoutParams.FLAG_LAYOUT_NO_LIMITS);
+                if (Build.VERSION.SDK_INT >= 28) {
+                    getWindow().getAttributes().layoutInDisplayCutoutMode = LayoutParams.LAYOUT_IN_DISPLAY_CUTOUT_MODE_SHORT_EDGES;
+                }
+                if (Build.VERSION.SDK_INT >= 30) {
+                    getWindow().setDecorFitsSystemWindows(false);
+                } else {
+                    int uiOptions = View.SYSTEM_UI_FLAG_HIDE_NAVIGATION | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY;
+                    decorView.setSystemUiVisibility(uiOptions);
+                }
+            } else {
+                if (Build.VERSION.SDK_INT >= 30) {
+                    getWindow().setDecorFitsSystemWindows(true);
+                } else {
+                    decorView.setSystemUiVisibility(0);
+                }
+            }
+        });
+    }
+
+    public void showKeyboard(final boolean show) {
+        runOnUiThread(new Runnable() {
+            @Override
+            public void run() {
+                if (show) {
+                    InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                    imm.showSoftInput(view, 0);
+                } else {
+                    InputMethodManager imm = (InputMethodManager) getSystemService(Context.INPUT_METHOD_SERVICE);
+                    imm.hideSoftInputFromWindow(view.getWindowToken(), 0);
+                }
+            }
+        });
+    }
+
+    public String getClipboardText() {
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+
+        if (!clipboard.hasPrimaryClip())
+            return null;
+
+        ClipData primaryClip = clipboard.getPrimaryClip();
+        if (primaryClip == null || primaryClip.getItemCount() < 1)
+            return null;
+
+        CharSequence clipData = primaryClip.getItemAt(0).getText();
+        if (clipData == null) {
+            return null;
+        }
+
+        return clipData.toString();
+    }
+
+    public void setClipboardText(String text) {
+        ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
+        ClipData clip = ClipData.newPlainText("label", text);
+        clipboard.setPrimaryClip(clip);
+    }
+}

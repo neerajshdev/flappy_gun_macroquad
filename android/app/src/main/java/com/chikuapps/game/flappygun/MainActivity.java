@@ -1,4 +1,4 @@
-package com.chikuapps.flappygun;
+package com.chikuapps.game.flappygun;
 
 import android.app.Activity;
 import android.content.ClipData;

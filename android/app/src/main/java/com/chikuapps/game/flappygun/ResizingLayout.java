@@ -1,4 +1,4 @@
-package com.chikuapps.flappygun;
+package com.chikuapps.game.flappygun;
 
 import android.content.Context;
 import android.graphics.Color;
@@ -7,6 +7,8 @@ import android.os.Build;
 import android.view.View;
 import android.view.WindowInsets;
 import android.widget.LinearLayout;
+
+import androidx.annotation.NonNull;
 
 public class ResizingLayout extends LinearLayout implements View.OnApplyWindowInsetsListener {
 
@@ -17,8 +19,9 @@ public class ResizingLayout extends LinearLayout implements View.OnApplyWindowIn
         setOnApplyWindowInsetsListener(this);
     }
 
+    @NonNull
     @Override
-    public WindowInsets onApplyWindowInsets(View v, WindowInsets insets) {
+    public WindowInsets onApplyWindowInsets(@NonNull View v, @NonNull WindowInsets insets) {
         if (Build.VERSION.SDK_INT >= 30) {
             Insets imeInsets = insets.getInsets(WindowInsets.Type.ime());
             int bottomPadding = 0;

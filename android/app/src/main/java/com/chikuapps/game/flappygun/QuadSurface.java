@@ -1,4 +1,4 @@
-package com.chikuapps.flappygun;
+package com.chikuapps.game.flappygun;
 
 import android.content.Context;
 import android.util.Log;

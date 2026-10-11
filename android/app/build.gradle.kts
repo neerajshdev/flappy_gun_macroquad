@@ -4,7 +4,7 @@ plugins {
 }
 
 android {
-    namespace = "com.chikuapps.flappygun"
+    namespace = "com.chikuapps.game.flappygun"
     compileSdk {
         version = release(36) {
             minorApiLevel = 1
@@ -12,10 +12,10 @@ android {
     }
 
     defaultConfig {
-        applicationId = "com.chikuapps.flappygun"
+        applicationId = "com.chikuapps.game.flappygun"
         minSdk = 24
         targetSdk = 36
-        versionCode = 1
+        versionCode = 3
         versionName = "1.0.0"
     }
 

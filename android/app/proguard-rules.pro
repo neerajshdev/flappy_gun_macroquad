@@ -1,2 +1,2 @@
--keep class com.chikuapps.game.flappygun.** { *; }
--keep class quad_native.** { *; }
+# ProGuard / R8 rules
+# Code preservation is handled cleanly via androidx.annotation.Keep annotations on classes and methods.

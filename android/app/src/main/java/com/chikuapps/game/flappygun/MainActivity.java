@@ -12,6 +12,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager.LayoutParams;
 import android.view.inputmethod.InputMethodManager;
+import androidx.annotation.Keep;
 
 import quad_native.QuadNative;
 
@@ -83,6 +84,7 @@ public class MainActivity extends Activity {
         super.onActivityResult(requestCode, resultCode, data);
     }
 
+    @Keep
     public void setFullScreen(final boolean fullscreen) {
         runOnUiThread(() -> {
             View decorView = getWindow().getDecorView();
@@ -122,6 +124,7 @@ public class MainActivity extends Activity {
         });
     }
 
+    @Keep
     public void showKeyboard(final boolean show) {
         runOnUiThread(new Runnable() {
             @Override
@@ -137,6 +140,7 @@ public class MainActivity extends Activity {
         });
     }
 
+    @Keep
     public String getClipboardText() {
         ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
 
@@ -155,6 +159,7 @@ public class MainActivity extends Activity {
         return clipData.toString();
     }
 
+    @Keep
     public void setClipboardText(String text) {
         ClipboardManager clipboard = (ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
         ClipData clip = ClipData.newPlainText("label", text);

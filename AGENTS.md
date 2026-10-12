@@ -2,7 +2,7 @@
 
 Welcome to the **FlappyGun** repository. This file serves as the top-level index and orchestrator for AI coding assistants (Antigravity, Gemini, Copilot, Cursor, etc.).
 
-All detailed specifications, design documents, and coding rules are modularized inside the standard `.agents/` directory.
+All detailed specifications, design documents, and coding rules are modularized inside the standard `specs/` directory.
 
 ---
 
@@ -18,15 +18,15 @@ All detailed specifications, design documents, and coding rules are modularized 
 ---
 
 ## 2. Mandatory Modular Specifications
-All agents working on this codebase must read and adhere to the specialized documents in `.agents/`:
+All agents working on this codebase must read and adhere to the specialized documents in `specs/`:
 
 | Document | Purpose & Responsibilities |
 | :--- | :--- |
-| [**`.agents/gdd.md`**](file:///mnt/disk/Projects/rust/flappy_gun_macroquad/.agents/gdd.md) | **Game Design Document**: Core mechanics, recoil physics formulas, mood, aesthetics, audiovisual juice, challenge progression, and online leaderboard. |
-| [**`.agents/coding_standards.md`**](file:///mnt/disk/Projects/rust/flappy_gun_macroquad/.agents/coding_standards.md) | **Rust & Macroquad Standards**: Mandatory header comments, strict static typing, member declaration order, non-blocking asynchronous architecture, and **Simplicity First** — always generate clean, idiomatic, easy-to-understand Rust code. |
-| [**`.agents/sdd_workflow.md`**](file:///mnt/disk/Projects/rust/flappy_gun_macroquad/.agents/sdd_workflow.md) | **Spec-Driven Development Workflow**: The design-first principle, pre-coding validation, and build verification checklist. |
-| [**`.agents/features/leaderboard.md`**](file:///mnt/disk/Projects/rust/flappy_gun_macroquad/.agents/features/leaderboard.md) | **Global Leaderboard Feature Spec**: REST backend integration, non-blocking background worker thread, offline caching, and in-game modal UI. |
-| [**`.agents/features/revive.md`**](file:///mnt/disk/Projects/rust/flappy_gun_macroquad/.agents/features/revive.md) | **Revive System Feature Spec**: Max 2 revives per run, respawn at death coordinates, 1.8s invulnerability shield, obstacle clearing, and UI integration. |
+| [**`specs/index.md`**](file:///mnt/disk/Projects/rust/flappy_gun_macroquad/specs/index.md) | **Master SDD Index**: Executive summary, system architecture diagram, master sequence flow, and design constraints. |
+| [**`specs/game_design.md`**](file:///mnt/disk/Projects/rust/flappy_gun_macroquad/specs/game_design.md) | **Game Design Document**: Core mechanics, recoil physics formulas, obstacle types, difficulty balancing, state machine, viewport expansion, and audiovisual juice. |
+| [**`specs/monetization_revive.md`**](file:///mnt/disk/Projects/rust/flappy_gun_macroquad/specs/monetization_revive.md) | **Monetization & Revive Specification**: Rewarded-ad gated revives (max 2 per run), respawn rules, 1.8s invulnerability shield, no-fill fallback, and GDPR/CCPA privacy compliance. |
+| [**`specs/systems_architecture.md`**](file:///mnt/disk/Projects/rust/flappy_gun_macroquad/specs/systems_architecture.md) | **Systems, Networking & Architecture**: Non-blocking worker threads, Leaderboard REST client, offline persistence (`lb_auth.json`, `lb_cache.json`), `AdProvider` bridge, and data models. |
+| [**`specs/standards_workflow.md`**](file:///mnt/disk/Projects/rust/flappy_gun_macroquad/specs/standards_workflow.md) | **Coding Standards & SDD Workflow**: Safe Rust rules, module layout, file headers, viewport discipline, pre-implementation checklist, and multi-ABI build verification. |
 
 ---
 
@@ -38,7 +38,7 @@ Whenever an agent is tasked with:
 - Redesigning UI, juice systems, audio, or game modes
 
 The agent **MUST NOT** jump straight to coding Rust files or modifying the build setup. Instead, the agent must:
-1. **Document the Design First**: Create or update the game design specification in `.agents/gdd.md` (or a dedicated feature spec in `.agents/features/`).
+1. **Document the Design First**: Create or update the game design specification in `specs/game_design.md` (or the relevant specification in `specs/`).
 2. **Detail the Full Scope**: Define player feel, mood/tone, recoil interaction, math/formulas, audiovisual juice, and balancing.
 3. **Implement Strictly Against the Spec**: The code and scene architecture must match the documented specification.
 

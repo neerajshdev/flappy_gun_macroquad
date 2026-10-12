@@ -1,3 +1,4 @@
+pub mod ads;
 pub mod assets;
 pub mod game;
 pub mod gun;

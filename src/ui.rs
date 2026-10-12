@@ -1,4 +1,5 @@
 use macroquad::prelude::*;
+use crate::ads::AdStatus;
 use crate::leaderboard::{LeaderboardManager, LeaderboardStatus};
 
 pub struct Viewport {
@@ -265,6 +266,7 @@ impl UI {
         score: u32,
         high_score: u32,
         revives_remaining: u32,
+        ad_status: AdStatus,
         virtual_width: f32,
         virtual_height: f32,
     ) {
@@ -324,20 +326,46 @@ impl UI {
         // Action Buttons
         let buttons = Self::game_over_button_rects(virtual_width, virtual_height, revives_remaining);
 
-        // 1. Revive button (if remaining > 0)
+        // 1. Revive button (if remaining > 0) — reflects the current ad state
         if let Some(revive_btn) = buttons.revive {
+            let (rev_label, rev_bg, rev_text_color, rev_font): (String, Color, Color, u16) = match ad_status {
+                AdStatus::Idle => (
+                    format!("▶ REVIVE ({} LEFT)", revives_remaining),
+                    Color::new(0.18, 0.65, 0.32, 1.0),
+                    WHITE,
+                    20,
+                ),
+                AdStatus::Loading => (
+                    "LOADING AD…".to_string(),
+                    Color::new(0.42, 0.47, 0.55, 1.0),
+                    WHITE,
+                    20,
+                ),
+                AdStatus::Showing => (
+                    "AD PLAYING…".to_string(),
+                    Color::new(0.30, 0.34, 0.40, 1.0),
+                    WHITE,
+                    20,
+                ),
+                AdStatus::Unavailable => (
+                    "AD UNAVAILABLE — RETRY".to_string(),
+                    Color::new(1.0, 0.76, 0.03, 1.0),
+                    Color::new(0.1, 0.1, 0.1, 1.0),
+                    16,
+                ),
+            };
+
             draw_rectangle(revive_btn.x + 3.0, revive_btn.y + 3.0, revive_btn.w, revive_btn.h, Color::new(0.0, 0.0, 0.0, 0.5));
-            draw_rectangle(revive_btn.x, revive_btn.y, revive_btn.w, revive_btn.h, Color::new(0.18, 0.65, 0.32, 1.0));
+            draw_rectangle(revive_btn.x, revive_btn.y, revive_btn.w, revive_btn.h, rev_bg);
             draw_rectangle_lines(revive_btn.x, revive_btn.y, revive_btn.w, revive_btn.h, 2.0, GOLD);
 
-            let rev_txt = format!("REVIVE ({} LEFT)", revives_remaining);
-            let rev_dim = measure_text(&rev_txt, None, 22, 1.0);
+            let rev_dim = measure_text(&rev_label, None, rev_font, 1.0);
             draw_text(
-                &rev_txt,
+                &rev_label,
                 center_x - rev_dim.width * 0.5,
                 revive_btn.y + 29.0,
-                22.0,
-                WHITE,
+                rev_font as f32,
+                rev_text_color,
             );
         }
 

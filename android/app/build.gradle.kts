@@ -13,7 +13,7 @@ val localProperties = Properties().apply {
 android {
     namespace = "com.chikuapps.game.flappygun"
     compileSdk {
-        version = release(36) {
+        version = release(37) {
             minorApiLevel = 1
         }
     }
@@ -21,8 +21,8 @@ android {
     defaultConfig {
         applicationId = "com.chikuapps.game.flappygun"
         minSdk = 24
-        targetSdk = 36
-        versionCode = 3
+        targetSdk = 37
+        versionCode = 4
         versionName = "1.0.0"
     }
 
@@ -99,4 +99,16 @@ cargo {
 
 dependencies {
     implementation("androidx.annotation:annotation:1.9.1")
+
+    // Appodeal mediation SDK (rewarded video only — no banners/interstitials).
+    // Network adapters can be trimmed/extended per the Appodeal dashboard config.
+    // NOTE: the `iab` adapter provides the internal VAST/MRAID networks. Without it
+    // the rewarded waterfall's "Test ad (Vast)" line item fails with ADAPTER NOT FOUND (8).
+    implementation("com.appodeal.ads.sdk:core:4.4.0")
+    implementation("com.appodeal.ads.sdk.adapters:iab:1.8.1.1")
+    implementation("com.appodeal.ads.sdk.adapters:bidmachine:3.7.1.0")
+    implementation("com.appodeal.ads.sdk.adapters:applovin:13.6.3.0")
+    implementation("com.appodeal.ads.sdk.adapters:ironsource:9.4.4.0")
+    implementation("com.appodeal.ads.sdk.adapters:unity_ads:4.17.0.0")
+    implementation("com.appodeal.ads.sdk.adapters:yandex:7.17.0.0")
 }

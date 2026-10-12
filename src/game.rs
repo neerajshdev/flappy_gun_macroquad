@@ -1,4 +1,5 @@
 use macroquad::prelude::*;
+use crate::ads::{AdEvent, AdManager};
 use crate::assets::Assets;
 use crate::gun::{Gun, GunState};
 use crate::juice::JuiceManager;
@@ -14,6 +15,7 @@ pub struct Game {
     pub juice: JuiceManager,
     pub ui: UI,
     pub leaderboard: LeaderboardManager,
+    pub ads: AdManager,
     pub show_leaderboard: bool,
     pub score: u32,
     pub high_score: u32,
@@ -43,6 +45,7 @@ impl Game {
             juice: JuiceManager::new(),
             ui: UI::new(),
             leaderboard,
+            ads: AdManager::new(),
             show_leaderboard: false,
             score: 0,
             high_score,
@@ -91,6 +94,7 @@ impl Game {
         self.camera_pos = vec2(160.0 + Self::CAMERA_LEAD_X, 400.0);
         self.game_over_timer = 0.0;
         self.show_leaderboard = false;
+        self.ads.reset();
         self.start_bgm(assets);
     }
 
@@ -170,10 +174,13 @@ impl Game {
                     return;
                 }
 
-                // Check revive button tap
+                // Check revive button tap — gated behind a rewarded ad
                 if let Some(revive_btn) = buttons.revive {
                     if revive_btn.contains(virtual_mouse_pos) {
-                        self.revive(assets);
+                        if let Some(snd) = &assets.snd_click {
+                            macroquad::audio::play_sound_once(snd);
+                        }
+                        self.ads.show_rewarded();
                         return;
                     }
                 }
@@ -196,6 +203,27 @@ impl Game {
             self.high_score = self.leaderboard.auth.cached_best_score;
         }
 
+        // React to rewarded-ad events (revive gating + BGM duck/mute/restore)
+        if let Some(event) = self.ads.update() {
+            match event {
+                AdEvent::RewardedShown => {
+                    if let Some(bgm) = &assets.snd_bgm {
+                        macroquad::audio::set_sound_volume(bgm, 0.0);
+                    }
+                }
+                AdEvent::RewardEarned => {
+                    self.revive(assets);
+                }
+                AdEvent::RewardedDismissedEarly => {
+                    self.duck_bgm(assets);
+                }
+                AdEvent::RewardedUnavailable => {
+                    // No revive granted; REVIVE button shows "AD UNAVAILABLE — RETRY".
+                }
+                AdEvent::RewardedCached => {}
+            }
+        }
+
         let (is_hit_stopped, dt) = self.juice.update(raw_dt);
         if is_hit_stopped {
             return;
@@ -209,6 +237,10 @@ impl Game {
         if was_flying && self.gun.state == GunState::Dead {
             self.duck_bgm(assets);
             self.death_pos = self.gun.pos;
+            // Prefetch a rewarded ad for the revive prompt (when revives remain)
+            if self.revives_used < Self::MAX_REVIVES {
+                self.ads.cache_rewarded();
+            }
             // Only auto-submit if out of revives (run ended)
             if self.revives_used >= Self::MAX_REVIVES {
                 self.leaderboard.submit_score(self.score);
@@ -271,6 +303,10 @@ impl Game {
                 self.death_pos = self.gun.pos;
                 self.gun.die(&mut self.juice, assets);
                 self.duck_bgm(assets);
+                // Prefetch a rewarded ad for the revive prompt (when revives remain)
+                if self.revives_used < Self::MAX_REVIVES {
+                    self.ads.cache_rewarded();
+                }
                 if self.revives_used >= Self::MAX_REVIVES {
                     self.leaderboard.submit_score(self.score);
                 }
@@ -363,6 +399,7 @@ impl Game {
                     self.score,
                     self.high_score,
                     revives_remaining,
+                    self.ads.status,
                     viewport.virtual_width,
                     viewport.virtual_height,
                 );

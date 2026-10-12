@@ -12,6 +12,7 @@ import android.view.View;
 import android.view.Window;
 import android.view.WindowManager.LayoutParams;
 import android.view.inputmethod.InputMethodManager;
+
 import androidx.annotation.Keep;
 
 import quad_native.QuadNative;
@@ -39,6 +40,7 @@ public class MainActivity extends Activity {
         setContentView(layout);
 
         QuadNative.activityOnCreate(this);
+        AdManager.init(this);
     }
 
     @Override

@@ -16,6 +16,8 @@ import quad_native.QuadNative;
 public class QuadSurface extends SurfaceView
         implements View.OnTouchListener, View.OnKeyListener, SurfaceHolder.Callback {
 
+    public static volatile boolean isSurfaceReady = false;
+
     public QuadSurface(Context context) {
         super(context);
         getHolder().addCallback(this);
@@ -30,6 +32,7 @@ public class QuadSurface extends SurfaceView
     @Override
     public void surfaceCreated(SurfaceHolder holder) {
         Log.i("SAPP", "surfaceCreated");
+        isSurfaceReady = true;
         Surface surface = holder.getSurface();
         QuadNative.surfaceOnSurfaceCreated(surface);
     }

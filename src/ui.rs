@@ -110,6 +110,14 @@ impl UI {
         Rect::new(center_x - w * 0.5, y, w, h)
     }
 
+    pub fn ready_privacy_button_rect(virtual_width: f32, virtual_height: f32) -> Rect {
+        let center_x = virtual_width * 0.5;
+        let w = 200.0;
+        let h = 34.0;
+        let y = virtual_height - 46.0;
+        Rect::new(center_x - w * 0.5, y, w, h)
+    }
+
     pub fn game_over_button_rects(virtual_width: f32, virtual_height: f32, revives_remaining: u32) -> GameOverButtons {
         let center_x = virtual_width * 0.5;
         let center_y = virtual_height * 0.5;
@@ -234,6 +242,28 @@ impl UI {
             lb_btn.y + 29.0,
             20.0,
             GOLD,
+        );
+
+        // Privacy Policy link (GDPR/CCPA in-app disclosure, spec §6.1)
+        let privacy_btn = Self::ready_privacy_button_rect(virtual_width, virtual_height);
+        let privacy_text = "PRIVACY POLICY";
+        let privacy_dim = measure_text(privacy_text, None, 14, 1.0);
+        let privacy_color = Color::new(0.62, 0.74, 0.95, 0.85);
+        draw_text(
+            privacy_text,
+            center_x - privacy_dim.width * 0.5,
+            privacy_btn.y + 22.0,
+            14.0,
+            privacy_color,
+        );
+        // Underline to signal the text is a tappable link
+        draw_line(
+            center_x - privacy_dim.width * 0.5,
+            privacy_btn.y + 27.0,
+            center_x + privacy_dim.width * 0.5,
+            privacy_btn.y + 27.0,
+            1.5,
+            Color::new(0.62, 0.74, 0.95, 0.55),
         );
     }
 

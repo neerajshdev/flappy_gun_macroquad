@@ -6,12 +6,21 @@ pub mod juice;
 pub mod leaderboard;
 pub mod obstacles;
 pub mod particles;
+pub mod platform;
 pub mod ui;
 
 use assets::Assets;
 use game::Game;
 use macroquad::prelude::*;
 use ui::Viewport;
+
+pub fn window_icon() -> Option<macroquad::miniquad::conf::Icon> {
+    Some(macroquad::miniquad::conf::Icon {
+        small: *include_bytes!("../assets/icons/icon_16.rgba"),
+        medium: *include_bytes!("../assets/icons/icon_32.rgba"),
+        big: *include_bytes!("../assets/icons/icon_64.rgba"),
+    })
+}
 
 pub fn window_conf() -> Conf {
     Conf {
@@ -20,6 +29,7 @@ pub fn window_conf() -> Conf {
         window_height: 800,
         window_resizable: true,
         high_dpi: true,
+        icon: window_icon(),
         ..Default::default()
     }
 }

@@ -6,6 +6,7 @@ use crate::juice::JuiceManager;
 use crate::leaderboard::LeaderboardManager;
 use crate::obstacles::ObstacleManager;
 use crate::particles::ParticleSystem;
+use crate::platform;
 use crate::ui::{Viewport, UI};
 
 pub struct Game {
@@ -152,6 +153,16 @@ impl Game {
                     }
                     self.show_leaderboard = true;
                     self.leaderboard.fetch_top5();
+                    return;
+                }
+
+                // Privacy policy link (compliance disclosure) — must not launch a run.
+                let privacy_btn = UI::ready_privacy_button_rect(viewport.virtual_width, viewport.virtual_height);
+                if privacy_btn.contains(virtual_mouse_pos) {
+                    if let Some(snd) = &assets.snd_click {
+                        macroquad::audio::play_sound_once(snd);
+                    }
+                    platform::open_privacy_policy();
                     return;
                 }
 

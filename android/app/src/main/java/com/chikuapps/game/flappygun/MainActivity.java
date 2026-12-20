@@ -14,6 +14,7 @@ import android.view.WindowManager.LayoutParams;
 import android.view.inputmethod.InputMethodManager;
 
 import androidx.annotation.Keep;
+import androidx.core.splashscreen.SplashScreen;
 
 import quad_native.QuadNative;
 
@@ -27,7 +28,11 @@ public class MainActivity extends Activity {
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
+        SplashScreen splashScreen = SplashScreen.installSplashScreen(this);
         super.onCreate(savedInstanceState);
+
+        final long splashStart = System.currentTimeMillis();
+        splashScreen.setKeepOnScreenCondition(() -> !QuadSurface.isSurfaceReady && (System.currentTimeMillis() - splashStart < 3000));
 
         this.requestWindowFeature(Window.FEATURE_NO_TITLE);
         setVolumeControlStream(android.media.AudioManager.STREAM_MUSIC);
@@ -41,6 +46,7 @@ public class MainActivity extends Activity {
 
         QuadNative.activityOnCreate(this);
         AdManager.init(this);
+        PlatformManager.init(this);
     }
 
     @Override

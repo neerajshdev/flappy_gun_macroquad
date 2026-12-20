@@ -60,6 +60,7 @@ flappy_gun_macroquad/
 │   ├── juice.rs          # Screenshake trauma decay, hitstop micro-freeze, screen flash
 │   ├── ui.rs             # Virtual viewport scaling (480x800), HUD, menus, leaderboard modal
 │   ├── leaderboard.rs    # Asynchronous worker thread, REST API client, offline cache
+│   ├── platform.rs       # OS platform bridge (opens privacy policy URL in system browser)
 │   └── assets.rs         # Embedded textures and sound effects (include_bytes!)
 ├── assets/               # Embedded game assets
 │   ├── sprites/          # Gun, pipes, bullets, casings, city skyline, sky, smoke, coin

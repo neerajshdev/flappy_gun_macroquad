@@ -127,6 +127,29 @@ Ad networks experience latency, timeouts, and fill deficits. System stability is
 - **Zero PII**: No personally identifiable information is collected, logged, or forwarded to external providers.
 - **Policies Supported**: GDPR (EU), CCPA/CPRA (California), and Google Play Families Child-Directed requirements.
 
+### 6.1 In-App Privacy Policy Link (Store & GDPR/CCPA Requirement)
+
+Google Play and ad-mediation providers (Appodeal) require the publisher's privacy
+policy to be reachable **inside the app**, not only on the Play Store listing.
+
+- **URL (single source of truth)**: `https://www.chikuapps.com/privacy/flappygun` —
+  constant `platform::PRIVACY_POLICY_URL` in `src/platform.rs`, mirrored by
+  `PlatformManager.PRIVACY_POLICY_URL` in Java (keep both in sync).
+- **Page Content Responsibility**: The hosted page must disclose IP address and
+  Android Advertising ID (GAID) collection and link
+  `https://www.appodeal.com/privacy-policy` (Appodeal provider disclosure).
+- **Placement**: Ready (title) screen, bottom-center small underlined link
+  `PRIVACY POLICY` below the LEADERBOARD button.
+- **Interaction**: Tap → click SFX → opens the URL in the **system browser**
+  (no in-app webview). Tapping the link never launches a run.
+- **Android Bridge**: Reuses the command-queue pattern of `src/ads.rs`:
+  `platform.rs` queues `CMD_OPEN_PRIVACY_POLICY = 1` → `PlatformNative.takeCommand()`
+  polled every ~100 ms by `PlatformManager` (Java) → `Intent(ACTION_VIEW)`.
+  A missing browser (`ActivityNotFoundException`) is logged, never crashes.
+- **Desktop**: Direct spawn of the platform's default URL handler
+  (`xdg-open` / `open` / `cmd /C start`), best-effort with an error log.
+
+
 ---
 
 ## 7. Tunable Parameters & Constants

@@ -43,8 +43,8 @@ flappy_gun_macroquad/
 │   ├── gradle/                   # Gradle wrapper configuration & version catalog
 │   └── app/                      # Android application module
 │       ├── build.gradle.kts      # Android app & cargo-plugin build config
-│       ├── proguard-rules.pro    # Proguard & R8 optimization rules
 │       └── src/main/
+│           ├── keepRules/custom-rules.keep  # R8 keep rules (.keep source set)
 │           ├── AndroidManifest.xml
 │           ├── java/             # NativeActivity / SurfaceView host
 │           └── res/              # App launcher icons & themes

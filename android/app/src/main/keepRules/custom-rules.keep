@@ -1,0 +1,8 @@
+# R8 keep rules for FlappyGun (AGP 9.3+ optimization DSL, src/main/keepRules/*.keep)
+# Code preservation is handled cleanly via androidx.annotation.Keep annotations on classes and methods.
+
+# Allow R8 to optimize access modifiers for more aggressive inlining and merging
+-allowaccessmodification
+
+# Repackage obfuscated classes into the root package to eliminate package name overhead
+-repackageclasses ''

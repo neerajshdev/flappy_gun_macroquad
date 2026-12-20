@@ -41,16 +41,14 @@ android {
 
     buildTypes {
         release {
-            isMinifyEnabled = true
-            isShrinkResources = true
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
+            // New AGP 9.3+ optimization DSL: enables R8 code shrinking/obfuscation
+            // and optimized resource shrinking, and includes the default Android
+            // keep rules (proguard-android-optimize.txt) automatically.
+            // Custom rules live in src/main/keepRules/*.keep
+            optimization {
+                enable = true
+            }
             signingConfig = signingConfigs.getByName("release")
-        }
-        debug {
-            isMinifyEnabled = false
         }
     }
 
@@ -99,6 +97,7 @@ cargo {
 
 dependencies {
     implementation("androidx.annotation:annotation:1.9.1")
+    implementation("androidx.core:core-splashscreen:1.0.1")
 
     // Appodeal mediation SDK (rewarded video only — no banners/interstitials).
     // Network adapters can be trimmed/extended per the Appodeal dashboard config.

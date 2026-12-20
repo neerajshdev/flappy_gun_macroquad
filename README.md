@@ -2,6 +2,13 @@
 
 An ultra-lightweight, high-performance arcade physics runner ported from Godot to **Rust** using **Macroquad**, structured like a **Flutter** project with a root Rust application and an `android/` platform runner.
 
+<p>
+  <a href="https://play.google.com/store/apps/details?id=com.chikuapps.game.flappygun">
+    <img src=".github/assets/google-play-badge.svg" alt="Get it on Google Play" width="216" height="64" />
+  </a>
+</p>
+
+
 ---
 
 ## Performance Highlights
